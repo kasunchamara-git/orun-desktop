@@ -1,0 +1,11 @@
+* text=auto
+*.cmd text eol=crlf
+*.sh text eol=lf
+*.dat binary
+*.glb binary
+*.hdr binary
+*.bin binary
+*.ogg binary
+*.ttf binary
+*.jpg binary
+*.png binary

@@ -1,0 +1,448 @@
+import { V, dir, angle, delta, dist, nearest, store, clamp } from './core.js'
+import { loadAssets, surfaces, issues } from './assets.js'
+import { Renderer } from './renderer.js'
+import { World } from './world.js'
+import { Province } from './road.js'
+import { Journey } from './progression.js'
+import { Actor } from './actors.js'
+import { Effects } from './effects.js'
+import { Combat } from './combat.js'
+import { Input, loadSettings } from './settings.js'
+import { Sound } from './audio.js'
+import { UI } from './ui.js'
+const $ = (id) => document.getElementById(id)
+
+class Game {
+  constructor(a) {
+    this.assets = a
+    this.cfg = loadSettings()
+    this.sound = new Sound()
+    this.display = new Renderer($('world'), a.sky)
+    this.scene = this.display.scene
+    this.cam = this.display.cam
+    this.pr = new Province(a)
+    this.j = new Journey(this.pr)
+    this.surfaces = surfaces(a)
+    this.world = new World(this.scene, a, this.surfaces, this.pr, this.j)
+    this.hero = new Actor(this.scene, a, 'Kesara', this.j.shrines[0])
+    this.j.player = this.hero.pos
+    this.contacts = this.pr.data.contacts.map((q, i) => ({
+      pos: i === 0 ? this.pr.point(2.96, 4642.5) : this.pr.point(...q),
+      text: this.pr.legend.voices[i],
+    }))
+    this.fx = new Effects(this.scene, this.world)
+    this.course = []
+    this.waves = []
+    this.menu = 'Home'
+    this.combat = new Combat(this)
+    this.input = new Input(this)
+    this.ui = new UI(this)
+    this.time = 0
+    this.frames = 0
+    this.sample = 0
+    this.uiTime = 0
+    this.last = 0
+    this.apply()
+    this.home()
+    this.loop = (now) => {
+      const elapsed = this.last ? (now - this.last) * 0.001 : 0.016
+      this.last = now
+      this.frame(Math.min(0.078, elapsed))
+      this.frames++
+      this.sample += elapsed
+      if (this.sample >= 0.58) {
+        if (this.cfg.fps)
+          $('fps').textContent =
+            Math.round(this.frames / this.sample) +
+            ' fps　' +
+            ((this.sample * 1000) / this.frames).toFixed(1) +
+            ' ms'
+        this.frames = 0
+        this.sample = 0
+      }
+      this.raf = requestAnimationFrame(this.loop)
+    }
+    this.raf = requestAnimationFrame(this.loop)
+    window.addEventListener(
+      'pagehide',
+      (e) => {
+        if (!e.persisted) this.dispose()
+      },
+      { once: true },
+    )
+  }
+  apply() {
+    const s = this.cfg
+    store('options', s)
+    this.display.apply(s)
+    this.surfaces.setWet(s.wet)
+    this.fx.apply(s)
+    this.sound.apply(s)
+    $('fps').hidden = !s.fps
+    const style = $('hud').style
+    style.opacity = s.opacity / 100
+    style.transform = 'scale(' + s.hud / 100 + ')'
+    style.width = style.height = 10000 / s.hud + '%'
+  }
+  open(page) {
+    if (!this.menu) this.ui.openedFromHome = false
+    this.menu = page
+    this.input.clear()
+    if (document.pointerLockElement) document.exitPointerLock()
+    this.ui.draw()
+  }
+  resume() {
+    if (['Home', 'Boon', 'Fallen', 'Choice'].includes(this.menu)) return
+    if (this.menu === 'Prologue') {
+      this.begin()
+      return
+    }
+    if (this.ui.openedFromHome) {
+      this.home()
+      return
+    }
+    this.menu = ''
+    this.ui.draw()
+    this.camera(0.016)
+    this.ui.update()
+    this.input.capture()
+  }
+  resetAt(p) {
+    this.transition = null
+    this.waves = []
+    this.course = []
+    this.near = null
+    this.noteEnd = 0
+    this.area = 'Orun'
+    this.yaw = Math.PI
+    this.pitch = 0.16
+    this.hero.facing = Math.PI
+    this.hero.pos.copy(p)
+    this.hero.flash = 0
+    this.hero.slow = 0
+    this.hero.spin = 0
+    this.combat.reset()
+    this.world.stream(p)
+    this.npc?.dispose()
+    this.npc = null
+    this.contact = null
+    this.fx.clear()
+    this.hero.update(0.13, this.cam)
+  }
+  home() {
+    this.trial = false
+    this.resetAt(this.j.shrines[0])
+    this.hero.facing = -0.24
+    this.hero.update(0.14, this.cam)
+    this.open('Home')
+    this.ui.openedFromHome = true
+  }
+  begin(trial = false) {
+    const d = this.j.data
+    this.trial = trial
+    this.trialCount = 0
+    this.resetAt(this.j.shrines[trial ? 0 : d.checkpoint])
+    this.ui.openedFromHome = false
+    if (trial) this.nextDuel()
+    else {
+      if (d.chapter === 10 && !d.ending) {
+        this.open('Choice')
+        return
+      }
+      if (d.boons.length < Math.floor(d.chapter / 4)) {
+        this.open('Boon')
+        return
+      }
+      this.places(0.01)
+    }
+    this.menu = 'Resume'
+    this.resume()
+  }
+  warp(i) {
+    if (!this.j.data.shrines.includes(i) || this.combat.engaged || this.trial) return
+    this.j.data.checkpoint = i
+    this.j.save()
+    this.j.mark(null, '')
+    this.begin()
+  }
+  note(s, duration = 1600) {
+    this.message = s
+    this.noteEnd = performance.now() + duration
+  }
+  nextDuel() {
+    this.hero.pos.copy(this.j.shrines[0])
+    this.yaw = Math.PI
+    this.world.stream(this.hero.pos)
+    const source = this.j.enemies[this.trialCount % 10]
+    const rec = { ...source, pos: this.pr.point(0, 4640) }
+    const enemy = this.combat.spawn(rec, this.trialCount)
+    enemy.alert = true
+    if (this.cfg.assist) this.combat.lock = enemy
+  }
+  defeated(e) {
+    const c = this.combat,
+      j = this.j,
+      d = j.data
+    c.hp = Math.min(c.hp + 18, c.maxHP)
+    if (this.trial) {
+      this.trialCount++
+      d.record = Math.max(d.record, this.trialCount)
+      j.save()
+      this.transition = { time: 1.6, page: 'Duel' }
+      return
+    }
+    const rec = e.rec
+    if (rec.side !== undefined && c.enemies.some((other) => other.rec.side === rec.side)) return
+    j.victory(rec)
+    if (j.pin && dist(rec.pos, j.pin) < 5) j.mark(null, '')
+    this.note(
+      rec.name +
+        '　 /　 ' +
+        (rec.side !== undefined ? 'Mission complete' : rec.story ? 'Seal released' : 'Patrol defeated'),
+      2400,
+    )
+    if (rec.story && (j.seal === 10 || j.seal % 4 === 0))
+      this.transition = { time: 1.23, page: j.seal === 10 ? 'Choice' : 'Boon' }
+  }
+  fall() {
+    this.transition = { time: 1.15, page: 'Fallen' }
+  }
+  vector() {
+    const d = this.input.down
+    return dir(this.yaw)
+      .multiplyScalar(d.has('forward') - d.has('back'))
+      .addScaledVector(dir(this.yaw - Math.PI / 2), d.has('right') - d.has('left'))
+      .normalize()
+  }
+  guide() {
+    if (this.trial || this.combat.engaged || this.combat.downed) return
+    if (this.course.length) {
+      this.course = []
+      return
+    }
+    this.course = this.pr.path(this.hero.pos, this.j.goal)
+    this.stuck = 0
+    this.lastPlace = this.hero.pos.clone()
+  }
+  travel() {
+    const p = this.hero.pos
+    if (!this.course.length) return this.vector()
+    while (this.course.length && dist(this.course[0], p) < 0.82) this.course.shift()
+    if (!this.course.length) return V()
+    if (dist(this.lastPlace, p) > 0.08) {
+      this.lastPlace.copy(p)
+      this.stuck = 0
+    }
+    if (++this.stuck > 55) {
+      this.course = []
+      this.note('Road obstructed　 /　 Walk around the obstacle')
+      return V()
+    }
+    const yaw = angle(p, this.course[0])
+    this.yaw += 0.16 * delta(yaw - this.yaw)
+    return dir(yaw)
+  }
+  places(dt) {
+    const j = this.j,
+      d = j.data,
+      c = this.combat,
+      p = this.hero.pos
+    if (this.trial) return
+    const place = nearest(p, j.locations, 178),
+      index = j.locations.indexOf(place)
+    this.area = index >= 0 ? this.pr.data.sites[index][2] : 'High country'
+    if (place && dist(place, p) < 72 && !d.visited.includes(index)) {
+      d.visited.push(index)
+      j.save()
+    }
+    const person = nearest(p, this.contacts, 29)
+    if (person !== this.contact) {
+      this.npc?.dispose()
+      this.npc = null
+      this.contact = person
+      if (person) {
+        this.npc = new Actor(
+          this.scene,
+          this.assets,
+          person.text.startsWith('Nila') ? 'Nila' : 'Tavi',
+          person.pos,
+        )
+        this.npc.play('Idle_Loop')
+      }
+    }
+    if (this.npc) {
+      this.npc.facing = angle(this.npc.pos, p)
+      this.npc.update(dt, this.cam)
+    }
+    this.near = null
+    if (c.engaged || c.downed) return
+    const shrine = nearest(p, j.shrines, 5.5),
+      i = j.shrines.indexOf(shrine)
+    if (shrine) {
+      if (!d.shrines.includes(i) || d.checkpoint !== i) {
+        if (!d.shrines.includes(i)) d.shrines.push(i)
+        d.checkpoint = i
+        c.hp = c.maxHP
+        c.guard = 100
+        j.save()
+        this.note('Shrine lit　 /　 Journey saved')
+        this.sound.fx('bell')
+      }
+      this.near = { label: 'Rest at shrine', kind: 'rest' }
+    }
+    const memory = nearest(p, j.memories, 3.35),
+      mi = j.memories.indexOf(memory)
+    if (memory && !d.memories.includes(mi)) {
+      d.memories.push(mi)
+      c.hp = Math.min(c.maxHP, c.hp + 15)
+      j.award([1, 1, 0])
+      this.note(this.pr.legend.find_names[mi] + '　 /　 +3 vitality', 3000)
+      this.sound.fx('bell')
+    }
+    if (person && dist(person.pos, p) < 2.95)
+      this.near = { label: 'Speak to ' + person.text.split('/')[0].trim(), kind: 'talk' }
+    const chest = nearest(
+      p,
+      j.quests.filter((q) => q.type === 'chest' && !d.treasures.includes(q.id)),
+      2.87,
+    )
+    if (chest) this.near = { kind: 'treasure', label: 'Open ' + chest.name, item: chest }
+    if (j.pin && dist(j.pin, p) < 1.25 && !j.quests.some((q) => q.pos === j.pin)) j.mark(null, '')
+  }
+  interact() {
+    if (!this.near || this.combat.engaged || this.combat.downed || this.trial) return
+    const { kind, item } = this.near
+    this.sound.fx('bell')
+    if (kind === 'talk') {
+      this.note(this.contact.text, 5800)
+      return
+    }
+    if (kind === 'rest') {
+      this.combat.hp = this.combat.maxHP
+      this.combat.guard = 100
+      this.j.save()
+      this.note('Vitality restored　 /　 Journey saved')
+      return
+    }
+    const rewards = this.j.loot(item)
+    this.near = null
+    if (rewards) {
+      this.fx.burst(item.pos, 0xffbc44, 46, 0.36)
+      this.note(
+        '+' + rewards[0] + ' Shards　 +' + rewards[1] + ' Amber' + (rewards[2] ? '　 +1 Seal' : ''),
+        2900,
+      )
+    }
+  }
+  camera(dt) {
+    const p = this.hero.pos,
+      c = this.combat,
+      cam = this.cam
+    if (this.ui.openedFromHome) {
+      cam.position.copy(p).add(V(-0.3 + 0.18 * Math.sin(this.time * 0.24), 1.32, 2.34))
+      cam.lookAt(p.clone().add(V(-1.61, 1.17, -0.65)))
+      return
+    }
+    if (this.menu) return
+    const focus = c.lock || (this.cfg.assist === 2 && c.engaged ? c.focus : null)
+    if (focus) {
+      const strength = c.lock ? 9 + 3 * this.cfg.assist : 4
+      this.yaw += delta(angle(p, focus.pos) - this.yaw) * (1 - Math.exp(-strength * dt))
+    } else if (!this.course.length && this.cfg.assist === 2 && this.input.down.has('forward')) {
+      this.yaw += delta(this.hero.facing - this.yaw) * dt * 1.6
+    }
+    const cinematic = c.cutscene > 0,
+      yaw = this.yaw + (cinematic ? 1.1 : 0)
+    const r = cinematic ? 2.6 : focus ? 4.75 : 3.78
+    const center = p.clone().add(V(0, cinematic ? 1.1 : 1.4, 0)),
+      right = dir(yaw - Math.PI / 2)
+    const off = dir(yaw)
+      .multiplyScalar(-r * Math.cos(this.pitch))
+      .addScaledVector(right, focus ? 1.64 : 0.52)
+    off.y = Math.sin(this.pitch) * r + (focus ? 0.65 : 0)
+    const end = center.clone()
+    for (let i = 1; i <= 18; i++) {
+      const q = center.clone().addScaledVector(off, i / 18)
+      if (i > 3 && this.world.hit(q.x, q.z, 0.13)) break
+      end.copy(q)
+    }
+    end.y = Math.max(end.y, this.world.height(end.x, end.z) + 0.49)
+    const jitter = (0.083 * this.fx.impact * this.cfg.shake) / 100
+    end.x += (Math.random() - 0.5) * jitter
+    end.y += (Math.random() - 0.5) * jitter
+    cam.position.copy(end)
+    center.addScaledVector(right, cinematic ? -0.42 : focus ? 0.02 : 0.39)
+    if (focus) center.y += clamp((focus.pos.y - p.y) * 0.4, -0.72, 0.75) - 0.18
+    cam.lookAt(center)
+    cam.updateMatrixWorld()
+  }
+  simulate(dt) {
+    if (this.menu) {
+      if (this.ui.openedFromHome) this.hero.update(dt, this.cam)
+      return
+    }
+    if (this.trial && dist(this.hero.pos, this.j.shrines[0]) > 19) {
+      this.hero.pos.copy(this.j.shrines[0])
+      this.note('Stay on the trial street')
+    }
+    this.world.stream(this.hero.pos)
+    for (let left = dt; left > 1e-7; left -= 1 / 60) this.combat.tick(Math.min(left, 1 / 60))
+    if (this.combat.downed) this.hero.update(dt, this.cam)
+    this.places(dt)
+    if (this.transition && (this.transition.time -= dt) <= 0) {
+      const { page } = this.transition
+      this.transition = null
+      if (page === 'Duel') this.nextDuel()
+      else this.open(page)
+    }
+  }
+  frame(dt) {
+    this.time += dt
+    this.simulate(dt)
+    this.camera(dt)
+    this.world.light(this.hero.pos, this.time)
+    this.world.cull(this.cam)
+    this.fx.tick(dt, this.hero, !this.menu && this.combat.swinging, this.combat.infusion > 0)
+    if (!this.menu && (this.uiTime -= dt) <= 0) {
+      this.ui.update()
+      this.uiTime = 0.052
+    }
+    this.display.render(this.hero.pos, this.fx.impact)
+  }
+  dispose() {
+    cancelAnimationFrame(this.raf)
+    this.npc?.dispose()
+    this.hero.dispose()
+    for (const e of this.combat.live) e.dispose()
+    const resources = new Set()
+    this.scene.traverse((obj) => {
+      if (obj.isInstancedMesh) obj.dispose()
+      if (obj.geometry) resources.add(obj.geometry)
+      for (const m of [].concat(obj.material || [])) {
+        resources.add(m)
+        for (const t of Object.values(m)) if (t?.isTexture) resources.add(t)
+      }
+    })
+    for (const resource of resources) resource.dispose()
+    this.assets.sky.dispose()
+    this.display.dispose()
+    this.sound.ctx?.close()
+    Object.values(this.sound.streams).forEach((el) => el.pause())
+  }
+}
+async function start() {
+  try {
+    const a = await loadAssets((ratio) => {
+      document.querySelector('progress').value = ratio
+      $('status').textContent = 'Preparing the mountain road　 ' + Math.floor(ratio * 100) + '%'
+    })
+    const game = new Game(a)
+    if (issues.length) $('status').textContent = 'Using fallback materials'
+    $('boot').hidden = true
+    return game
+  } catch (error) {
+    $('status').textContent = 'Start the local server and enable WebGL 2. ' + error.message
+    throw error
+  }
+}
+export const ready = start()

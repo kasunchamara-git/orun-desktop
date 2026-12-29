@@ -1,0 +1,166 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v4.0.44",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "rock_face_01"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "rock_face_01",
+   "normalTexture": {
+    "index": 0
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 1
+    },
+    "metallicFactor": 0,
+    "metallicRoughnessTexture": {
+     "index": 2
+    }
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "rock_face_section_1_proxy",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 1,
+      "NORMAL": 2,
+      "TEXCOORD_0": 3
+     },
+     "indices": 0,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "sampler": 0,
+   "source": 0
+  },
+  {
+   "sampler": 0,
+   "source": 1
+  },
+  {
+   "sampler": 0,
+   "source": 2
+  }
+ ],
+ "images": [
+  {
+   "mimeType": "image/jpeg",
+   "name": "rock_face_01_nor_gl",
+   "uri": "textures/rock_face_01_nor_gl_1k.jpg"
+  },
+  {
+   "mimeType": "image/jpeg",
+   "name": "rock_face_01_diff",
+   "uri": "textures/rock_face_01_diff_1k.jpg"
+  },
+  {
+   "mimeType": "image/jpeg",
+   "name": "rock_face_01_rough",
+   "uri": "textures/rock_face_01_arm_1k.jpg"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5123,
+   "count": 5397,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 1141,
+   "type": "VEC3",
+   "min": [
+    -2.12564754486084,
+    -0.03435921296477318,
+    -3.462833881378174
+   ],
+   "max": [
+    2.8199098110198975,
+    3.5261731147766113,
+    0.36125504970550537
+   ]
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 1141,
+   "type": "VEC3",
+   "min": [
+    -0.8735167980194092,
+    -0.9948786497116089,
+    -0.7195080518722534
+   ],
+   "max": [
+    0.999138355255127,
+    0.9986669421195984,
+    0.9980981945991516
+   ]
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 1141,
+   "type": "VEC2"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 10794
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 10796,
+   "byteLength": 13692
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 24488,
+   "byteLength": 13692
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 38180,
+   "byteLength": 9128
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 47308,
+   "uri": "rock_face_01.bin"
+  }
+ ]
+}

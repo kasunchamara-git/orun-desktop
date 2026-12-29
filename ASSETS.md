@@ -1,0 +1,88 @@
+# Asset guide
+
+The shipped manifest is **public/assets/manifest.json**. The game reads it on startup. Use standard JSON, save your changes and reload. Paths are case sensitive, relative to **public/assets/**. Keep all original character slots and model files as fallbacks. Make a backup of the manifest before editing. Validate local changes with `npm run build`.
+
+The runtime includes the glTF 2 loader, Radiance HDR loader, skeleton utilities and FXAA shader. It uses locally packaged Quaternius and Poly Haven derivatives. No external asset URL, paid key, access token or cloud service is required. For additional resources you can supply CORS-enabled HTTPS URLs. Local hosting is preferable for multi-file glTF assets. Signed download links expire and marketplace pages return HTML. Neither works as a durable model path.
+
+## Replace a fighter
+
+Create **public/assets/custom**. Export a skinned GLB with the feet at the origin, Y up, facing local +Z, real metre scale, embedded materials and four weights per vertex. Leave both hands empty. Put your new file there. Replace the value at **characters.Kesara** with an object like this one, changing the file path and any clip names to match your model.
+
+```json
+{
+  "file": "custom/Kesara-custom.glb",
+  "profile": "humanoid",
+  "scale": 1,
+  "yaw": 0,
+  "lift": 0,
+  "grip": {
+    "handr": { "position": [-0.052, 0.097, 0], "rotation": [0, 0, 0], "scale": 1 },
+    "handl": { "position": [0.052, 0.097, 0], "rotation": [0, 0, 0], "scale": 1 }
+  },
+  "clips": { "Sword_Idle": "GuardIdle", "Sprint_Loop": "Run" }
+}
+```
+
+Use radians for rotations. The hand offsets above suit the supplied skeleton. Adjust for your wrist origins, units and axes. The positive local Z axis of a weapon runs along its blade. If a source uses centimetres on the hand bones, compensate with grip scale. Leave the profile **orun** exclusively on the built-in models. Their vertex colors store material indices.
+
+Supported slots are Kesara, Vey, Sova, Nila, Tavi, Rahu, Thorn and Storm. The loader accepts humanoid bone names such as hand_r, pelvis, upperarm_r and common Mixamo equivalents such as mixamorigRightHand, mixamorigHips and mixamorigRightArm. It maps rotation tracks relative to the source and destination bind frames. It skips root motion for retargeted clips. A failed custom download, an unskinned replacement or a missing right hand falls back to the original body. An unusual rest pose, weapon axis or proprietary hierarchy may require editing in Blender. Check wrist rotation, knee clearance, foot sliding and the first strike before replacing the whole cast.
+
+## Replace a move
+
+The 29 bundled clips live in **models/Kesara.glb** and are shared by the other rigs. The game tries a global motion override first, then a named clip embedded in the replacement body, then the built-in animation. Supply the source skeleton with your external GLB. For example, after placing the file, set **motions** to the following object.
+
+```json
+{
+  "Sword_Regular_A": { "file": "custom/cut.glb", "clip": "Cut" }
+}
+```
+
+For a model-specific clip, use the **clips** field on the fighter instead. Key slots include Sword_Idle, Sword_Regular_A, Sword_Regular_B, Sword_Regular_C, Sword_Attack, Sword_Dash, Sword_Heavy_Combo, Sword_Regular_Combo, Sword_Block, Melee_Hook, Punch_Cross, Roll, Hit_Chest, Hit_Knockback, Death01, Spell_Simple_Shoot, Walk_Loop, Jog_Fwd_Loop and Sprint_Loop. Combat timing is authored around the original cuts. If the new contact frame differs substantially, trim the move in your animation editor. Converting FBX or BVH to GLB takes a separate export step.
+
+## Place a prop
+
+Use unpacked glTF with its PNG/JPEG textures and binary sidecars, or preferably a single GLB. Use static meshes and bake transforms. Export without Draco, meshopt compression or KTX2. The small runtime contains no extra decoders. For a stone lion, add a member inside **props** after copying your model into the custom directory.
+
+```json
+"lion": { "file": "custom/lion.glb", "scale": 1 }
+```
+
+Then set **placements** or append another entry to its array.
+
+```json
+[
+  { "prop": "lion", "x": -3.4, "z": 4640, "scale": 1, "yaw": 1.57, "lift": 0, "radius": 0.65 }
+]
+```
+
+X increases east, Z increases south. Each coordinate lies between −5000 and 5000. Lift is relative to the terrain. Radius adds a circular collision footprint. Omit it for scenery. Keep props clear of roads, bridge approaches, chests and spawn positions. Existing prop slots can also be replaced globally. Check the supplied source dimensions before choosing the scale.
+
+## Terrain and textures
+
+Change an entry inside **surfaces**. The built-in keys are paving, stone, wood, mud, leather and cliff. A new surface key can be selected by the **surface** property of a prop with UVs. A missing or unreadable texture channel is generated from a seamless seeded height field. Failure of an optional prop omits that prop. A missing sky uses a synthetic horizon. The terrain file, route JSON, legend, manifest, original rigs, vendor modules and fonts are core files. Keep them intact.
+
+```json
+{
+  "albedo": "custom/path-color.jpg",
+  "normal": "custom/path-normal-gl.png",
+  "roughness": "custom/path-roughness.jpg",
+  "ao": "custom/path-ao.jpg"
+}
+```
+
+Use sRGB for color, OpenGL tangent space for normal maps and linear grayscale for the remaining maps. Roughness uses green, ambient occlusion uses red. A packed ORM file can serve both of those paths. Use a 2:1 equirectangular Radiance HDR file for **sky**. The environment is set to 0.35 intensity. Wet patches blend toward roughness 0.10–0.25. Lighting, ACES, FXAA and bloom compositing are in **public/game/renderer.js**.
+
+## Optional sources and permissions
+
+Poly Haven, ambientCG, Quaternius, OpenGameArt, Sketchfab, CGTrader, Fab and Mixamo have different asset formats and distribution terms. Check the individual download, attribution and redistribution permissions before placing any file in a public repository. Free access alone does not establish CC0 status. Convert supported downloads to standard uncompressed GLB or the texture formats above. Keep any required license and creator credits with your distribution. No marketplace login, scraper or automated download is built into the game.
+
+## Optional offline rebuild
+
+The game runs directly from public. The Workshop is for artists who want to regenerate the supplied rigs or terrain. Its Linux build uses Python 3, NumPy, SciPy, Bash and g++. It does not install software or fetch assets when invoked. From the root in a compatible development environment with these dependencies already present, run the desired command.
+
+```bash
+bash Workshop/rebuild.sh
+python3 Workshop/province.py
+```
+
+The first command compiles the offline mesh ordering and track reduction helpers, then generates all eight models. The second bakes the height and road-distance grid and the matching route layout. Inspect the results in **Workshop/built** before copying any outputs over the runtime files. Keep the world legend synchronized when changing sites. The three source animation and character files under Workshop/deps are separate from the runtime. Keep the Workshop outside the hosting output.

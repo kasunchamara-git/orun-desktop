@@ -1,0 +1,65 @@
+import { registerHooks } from 'node:module'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+registerHooks({
+  resolve(specifier, ctx, next) {
+    if (specifier === 'three')
+      return {
+        shortCircuit: true,
+        url: new URL('../public/vendor/three.module.min.js', import.meta.url).href,
+      }
+    return next(specifier, ctx)
+  },
+})
+const { Province } = await import('../public/game/road.js')
+const { Journey } = await import('../public/game/progression.js')
+const { World } = await import('../public/game/world.js')
+const { dist } = await import('../public/game/core.js')
+const T = await import('three')
+const readFile = (name) => readFileSync(new URL('../public/assets/world/' + name, import.meta.url))
+const a = {
+  routes: JSON.parse(readFile('routes.json')),
+  legend: JSON.parse(readFile('legend.json')),
+  orun: readFile('orun.dat'),
+  manifest: JSON.parse(readFileSync(new URL('../public/assets/manifest.json', import.meta.url))),
+  props: {},
+}
+const pr = new Province(a),
+  j = new Journey(pr),
+  w = new World(new T.Scene(), a, { mat: () => new T.MeshStandardMaterial() }, pr, j)
+const p = j.shrines[0].clone()
+const start = p.clone()
+const seen = new Set()
+let meters = 0
+for (const q of j.enemies.slice(0, 10)) {
+  const nodes = pr.path(p, q.pos)
+  let stalled = 0
+  for (const point of nodes) {
+    while (dist(p, point) > 0.8) {
+      w.stream(p)
+      const v = point.clone().sub(p)
+      v.y = 0
+      const before = p.clone()
+      w.move(p, v.normalize().multiplyScalar(0.5))
+      if (dist(p, before) < 0.1) {
+        assert.ok(++stalled < 5, 'Blocked near ' + p.x + ', ' + p.z)
+      } else stalled = 0
+      j.shrines.forEach((s, i) => {
+        if (dist(p, s) < 5.5) seen.add(i)
+      })
+      meters += dist(p, before)
+      assert.ok(meters < 16000)
+    }
+  }
+  assert.ok(dist(p, q.pos) < 1)
+  console.log('Reached', q.name, Math.round(meters), 'm')
+}
+console.log('Shrines along the route', Array.from(seen))
+assert.ok(seen.size >= 10)
+for (const pos of [...j.memories, ...j.locations, ...j.shrines, ...j.quests.map((q) => q.pos)]) {
+  assert.ok(pr.safe(pos.x, pos.z))
+  const route = pr.path(start, pos)
+  assert.ok(route.length > 1 && dist(route.at(-1), pos) < 0.001)
+}
+assert.equal(w.tiles.size, 9)
+console.log('Road simulation passed. Ten story goals, river crossing and map routes checked.')

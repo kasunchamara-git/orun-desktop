@@ -1,0 +1,671 @@
+import * as T from 'three'
+import { V, rng, dist, detach, glow, add } from './core.js'
+import {
+  timberGeo as plank,
+  cane,
+  leaves,
+  roof,
+  hoop,
+  pole,
+  band,
+  pennant,
+  bell,
+  orb,
+  tile,
+  peak,
+  petal,
+  Batch,
+  surface,
+  buildContainer,
+} from './geometry.js'
+const W = 80,
+  PI = Math.PI
+const lit = (c, k = 2) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) })
+export class World {
+  constructor(scene, a, surfaceSet, province, state) {
+    Object.assign(this, { scene, a, province, state })
+    this.tiles = new Map()
+    this.solid = []
+    this.breakables = []
+    this.lamps = []
+    const mat = surfaceSet.mat
+    this.m = {
+      rock: mat('stone', 0x989e9a),
+      paving: mat('paving', 0xb9bfc6),
+      mud: mat('mud', 0x808679),
+      timber: mat('wood', 0x977057),
+      dark: mat('wood', 0x56443e),
+      red: mat('wood', 0xbd3931),
+      fabric: mat('leather', 0xda2525),
+      brass: mat('leather', 0xd89146, 0.69),
+      roof: mat('stone', 0x354754, 0.39),
+      green: mat('wood', 0x566e41),
+      leaves: mat('leather', 0x53764d),
+      wall: mat('cliff', 0x9eaaad),
+      fire: lit(0xff812c, 3),
+      core: lit(0xffda85, 4),
+      jade: lit(0x54fbeb, 2.4),
+      gold: lit(0xffab44, 2),
+    }
+    this.points = Array.from({ length: 7 }, () => {
+      const light = new T.PointLight(0xff672a, 0, 10, 1.7)
+      scene.add(light)
+      return light
+    })
+    this.backdrop = new T.Group()
+    scene.add(this.backdrop)
+    const b = new Batch(this.backdrop, a),
+      rand = rng(934)
+    for (let i = 0; i < 36; i++) {
+      const yaw = i * 2.4,
+        r = 96 + rand() * 26
+      const x = r * Math.sin(yaw),
+        z = r * Math.cos(yaw),
+        y = 25 + rand() * 58
+      b.item(peak, this.m.wall, x, -33, z, 59, y + 35, 53, yaw, rand() * 0.06)
+      if (i % 4 === 0) this.pagoda(b, x, y - 7, z, 5, 11, true)
+    }
+    b.flush()
+    this.backdrop.traverse((o) => (o.castShadow = false))
+    this.water = add(scene, new T.PlaneGeometry(480, 35), mat('stone', 0x1e484f, 0.68))
+    this.water.rotation.x = -PI / 2
+    this.water.geometry.attributes.uv.array.forEach((v, i, arr) => (arr[i] = v * (i % 2 ? 4 : 64)))
+    this.seeds = []
+    for (const [idx, [x, z]] of [...a.routes.shrines, ...a.routes.relics].entries()) {
+      const shrine = idx < 30
+      this.seeds.push({ x, z, type: shrine ? 'shrine' : 'memory', id: shrine ? idx : idx - 30 })
+    }
+    for (const it of state.quests) this.seeds.push({ x: it.pos.x, z: it.pos.z, type: it.type, id: it.id })
+  }
+  height(x, z) {
+    return this.province.height(x, z)
+  }
+  hit(x, z, pad = 0.34, ignore = null) {
+    if (!this.province.safe(x, z)) return true
+    for (const c of this.solid)
+      if (
+        c !== ignore &&
+        !c.dead &&
+        Math.abs(c.x - x) < c.r + pad &&
+        Math.abs(c.z - z) < c.r + pad &&
+        (c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + pad) ** 2
+      )
+        return true
+    return false
+  }
+  move(pos, d) {
+    let n = Math.max(1, Math.ceil(d.length() / 0.27))
+    for (let i = 0; i < n; i++) {
+      const x = pos.x + d.x / n,
+        z = pos.z + d.z / n
+      if (!this.hit(x, pos.z)) pos.x = x
+      if (!this.hit(pos.x, z)) pos.z = z
+    }
+    pos.y = this.height(pos.x, pos.z)
+  }
+  sight(p, q) {
+    const n = Math.ceil(dist(p, q) / 0.42)
+    for (let i = 1; i < n; i++) {
+      let x = p.x + ((q.x - p.x) * i) / n,
+        z = p.z + ((q.z - p.z) * i) / n
+      if (this.hit(x, z, 0.04)) return false
+    }
+    return true
+  }
+  pagoda(b, x, y, z, n, w, far = false) {
+    const m = this.m
+    for (let l = 0; l < n; l++) {
+      const s = w * (1 - l * 0.074),
+        h = y + l * 3.68
+      b.item(plank, m.rock, x, h - 0.22, z, s * 0.74, 1.46, s * 0.74)
+      b.item(plank, m.dark, x, h + 1.46, z, s * 0.624, 2.32, s * 0.624)
+      b.item(plank, m.red, x, h + 2.47, z, s * 0.81, 0.23, s * 0.81)
+      for (let i = 0; i < 4; i++) {
+        const a = i * PI * 0.5
+        b.item(roof, m.roof, x, h + 2.58, z, s, 1.81, s, a)
+        const side = (k, r, o, m0, w0, h0, d0) =>
+          b.item(
+            k,
+            m0,
+            x + Math.cos(a) * o + Math.sin(a) * s * r[0],
+            h + r[1],
+            z - Math.sin(a) * o + Math.cos(a) * s * r[0],
+            w0,
+            h0,
+            d0,
+            a,
+          )
+        side(plank, [0.492, 2.67], 0, m.brass, s * 0.99, 0.096, 0.098)
+        side(plank, [0.315, 1.52], 0, m.fabric, 0.61 * s, 1.34, 0.09)
+        if (!far) {
+          // Lattice transoms, patinated rafters, a hanging silk strip at each corner.
+          for (const height of [1.77, 1.96, 2.14])
+            side(plank, [0.329, height], 0, m.dark, 0.637 * s, 0.041, 0.055)
+          for (const sign of [-1, 1]) {
+            side(plank, [0.34, 1.4], sign * 0.238 * s, m.dark, 0.126 * s, 1.47, 0.103)
+            side(pennant, [0.34, 1.58], sign * 0.239 * s, m.red, 0.088 * s, 1.22, 0.151)
+            side(plank, [0.39, 2.55], sign * 0.31 * s, m.brass, 0.188, 0.258, s * 0.21)
+            side(pole, [0.37, 1.54], sign * 0.315 * s, m.dark, 0.252, 2.48, 0.252)
+          }
+        }
+        if (far) continue
+        for (let j = -3; j <= 3; j++)
+          side(pole, [0.323, 1.58], j * s * 0.103, m.red, j % 3 ? 0.097 : 0.24, 2.24, j % 3 ? 0.097 : 0.24)
+        side(plank, [0.349, 0.98], 0, m.dark, s * 0.71, 0.158, 0.158)
+        side(plank, [0.349, 2.28], 0, m.brass, s * 0.71, 0.076, 0.144)
+        side(pennant, [0.36, 1.53], -0.21 * s, m.fabric, 0.77, 2.06, 1)
+        side(pole, [0.477, 3.23], 0.49 * s, m.brass, 0.109, 0.95, 0.109)
+      }
+    }
+    b.item(pole, m.brass, x, y + 3.68 * n + 1, z, 0.18, 3.57, 0.18)
+    for (let i = 0; i < 4; i++)
+      b.item(band, m.roof, x, y + 3.68 * n + 0.67 + i * 0.36, z, 1.08 - i * 0.18, 0.17, 1.08 - i * 0.18)
+  }
+  lantern(t, x, y, z, low = false) {
+    const m = this.m,
+      b = t.b
+    if (low) {
+      b.item(tile, m.rock, x, y + 0.14, z, 0.71, 0.35, 0.71)
+      b.item(pole, m.rock, x, y + 0.63, z, 0.276, 0.94, 0.276)
+      b.item(tile, m.rock, x, y + 1.1, z, 0.57, 0.145, 0.57)
+      b.item(tile, m.core, x, y + 1.37, z, 0.37, 0.48, 0.37, 0, 0, 0, true)
+      for (let i = 0; i < 4; i++)
+        b.item(
+          pole,
+          m.dark,
+          x + 0.218 * Math.cos(i * 1.57),
+          y + 1.37,
+          z + 0.218 * Math.sin(i * 1.57),
+          0.07,
+          0.52,
+          0.07,
+        )
+      b.item(tile, m.rock, x, y + 1.66, z, 0.782, 0.19, 0.782)
+      b.item(orb, m.brass, x, y + 1.835, z, 0.258, 0.23, 0.258)
+      y += 1.37
+    } else {
+      b.item(orb, m.fire, x, y, z, 0.52, 0.73, 0.52, 0, 0, 0, true)
+      for (let i = -2; i <= 2; i++)
+        b.item(
+          band,
+          i === 0 ? m.gold : m.red,
+          x,
+          y + i * 0.139,
+          z,
+          0.548 - i * i * 0.044,
+          0.035,
+          0.548 - i * i * 0.044,
+          0,
+          0,
+          0,
+          !i,
+        )
+      b.item(pole, m.red, x, y - 0.52, z, 0.042, 0.455, 0.042)
+      b.item(pole, m.dark, x, y + 0.46, z, 0.04, 0.43, 0.04)
+    }
+    t.lamps.push({ pos: V(x, y, z), color: low ? 0xffa34b : 0xff5219 })
+  }
+  gate(t, x, y, z, ry, ruin = false, span = 9.4) {
+    const b = t.b,
+      m = this.m
+    function wp(a, h, r = 0) {
+      return [x + a * Math.cos(ry) + r * Math.sin(ry), y + h, z - a * Math.sin(ry) + r * Math.cos(ry)]
+    }
+    const put = (geo, mat, a, h, r, w, d, l, ax = 0) => b.item(geo, mat, ...wp(a, h, r), w, d, l, ry, 0, ax)
+    for (const sign of [-1, 1]) {
+      const k = sign * span * 0.5
+      const [cx, cy, cz] = wp(k, 0)
+      put(plank, m.rock, k, 0.21, 0, 1.22, 1.39, 1.22)
+      if (ruin) {
+        for (let i = 0; i < (sign === 1 ? 7 : 5); i++)
+          put(plank, m.rock, k, 0.68 + i * 0.51, 0, 1.03, 0.54, 1.23, Math.sin(i) * 0.032)
+        for (let i = 0; i < (sign === 1 ? 7 : 4); i++) {
+          const theta = (i + 0.25) * 0.175
+          put(
+            plank,
+            m.rock,
+            k * Math.cos(theta),
+            3.28 + Math.sin(theta) * span * 0.5,
+            0,
+            0.97,
+            0.83,
+            1.18,
+            theta * sign,
+          )
+        }
+      } else {
+        put(pole, m.red, k, 2.68, 0, 0.52, 5.5, 0.52)
+        for (let j of [0.92, 1.4, 3.74, 4.51, 5.19]) put(band, m.brass, k, j, 0, 0.62, 0.11, 0.62)
+        put(plank, m.dark, k, 4.17, 0, 0.25, 2.15, 0.45, -sign * 0.79)
+        put(pennant, m.fabric, k - sign * 0.74, 2.87, 0.18, 0.962, 3.24, 1)
+        put(plank, m.brass, k - sign * 0.74, 1.29, 0.29, 0.94, 0.062, 0.06)
+        this.lantern(t, ...wp(k + sign * 0.97, 4.37))
+      }
+      this.block(t, cx, cz, 0.54)
+    }
+    if (ruin) return
+    for (const h of [4.37, 5.15]) put(plank, m.dark, 0, h, 0, span + 3.01, 0.31, 0.65)
+    put(plank, m.red, 0, 4.91, 0, span + 3.85, 0.146, 0.85)
+    for (const yaw of [ry, ry + PI]) b.item(roof, m.roof, x, y + 5.17, z, span + 4.45, 1.03, 2.86, yaw)
+    put(plank, m.dark, 0, 4.68, 0.42, 2.23, 1.25, 0.24)
+    for (let j = -1; j <= 1; j++) put(plank, m.brass, j * 0.54, 4.71, 0.59, 0.33, 0.33, 0.08, 0.785)
+  }
+  block(t, x, z, r) {
+    if (
+      this.province.sample(x, z, 1) < r + 1.14 ||
+      this.seeds.some((s) => Math.hypot(s.x - x, s.z - z) < r + 1.9)
+    )
+      return
+    t.solid.push({ x, z, r })
+  }
+  bamboo(t, x, y, z, size, ang) {
+    for (const [g, m] of [
+      [cane, this.m.green],
+      [leaves, this.m.leaves],
+    ])
+      t.b.item(g, m, x, y - 0.42, z, size, size, size, ang, 0.18 * Math.sin(ang), Math.cos(ang) * 0.095)
+  }
+  piece(t, item, p) {
+    const { type, id } = item,
+      b = t.b,
+      m = this.m,
+      { x, y, z } = p
+    if (type === 'shrine' || type === 'ambush' || type === 'hunt') {
+      const side = type === 'shrine' ? -2.95 : 1.6,
+        base = x + side,
+        h = this.height(base, z)
+      for (let j = 0; j < 3; j++)
+        b.item(tile, m.rock, base, h + 0.12 + j * 0.19, z, 2.36 - j * 0.32, 0.235, 2.36 - j * 0.32)
+      for (const s of [-1, 1]) b.item(pole, m.red, base + s * 0.774, h + 1.61, z, 0.17, 2.78, 0.17)
+      b.item(plank, m.dark, base, h + 3, z, 2.64, 0.19, 0.29)
+      for (const a of [0, PI]) b.item(roof, m.roof, base, h + 3.05, z, 3.03, 0.69, 1.7, a)
+      b.item(bell, m.brass, base, h + 1.02, z, 1.36, 1.58, 1.36)
+      b.item(pole, m.brass, base, h + 2.65, z, 0.112, 0.83, 0.112)
+      for (let j = 0; j < 3; j++)
+        b.item(
+          band,
+          j === 1 ? (type === 'shrine' ? m.jade : m.fire) : m.brass,
+          base,
+          h + 1.16 + j * 0.107,
+          z,
+          1.13 - 0.059 * j,
+          0.042,
+          1.13 - 0.059 * j,
+          0,
+          0,
+          0,
+          j === 1,
+        )
+      t.lamps.push({ pos: V(base, h + 1.46, z + 0.72), color: type === 'shrine' ? 0x2bd4c6 : 0xff361b })
+    } else if (type === 'memory' || type === 'chest') {
+      const group = new T.Group()
+      group.position.copy(p)
+      t.root.add(group)
+      if (type === 'chest') buildContainer(group, 'chest', m)
+      const gem = glow(add(group, hoop, m.gold, 0, type === 'memory' ? 1.32 : 1.64, 0))
+      gem.scale.setScalar(0.64)
+      const heart = glow(add(group, orb, m.core, 0, gem.position.y, 0))
+      heart.scale.set(0.083, 0.345, 0.083)
+      t.items.push({ group, gem, type, id })
+    }
+  }
+  build(tx, tz) {
+    const a = this.a,
+      pr = this.province,
+      m = this.m,
+      x0 = tx * W,
+      z0 = tz * W
+    const root = new T.Group(),
+      b = new Batch(root, a),
+      r = rng(2221 + tx * 13391 + tz * 7)
+    const t = { root, b, solid: [], debris: [], lamps: [], items: [], ground: [] }
+    const clearance = (x, z, r) => !this.seeds.some((s) => Math.hypot(s.x - x, s.z - z) < r)
+    const within = (x, z) => x >= x0 && x < x0 + W && z >= z0 && z < z0 + W
+    const floor = surface(
+      W / 2,
+      W / 2,
+      (u, v) => {
+        const x = x0 + W * u,
+          z = z0 + W * v
+        return [x, pr.sample(x, z), z]
+      },
+      W / 3.6,
+      W / 3.6,
+    )
+    const indices = [[], []],
+      orig = floor.index.array,
+      pts = floor.attributes.position
+    for (let i = 0; i < orig.length; i += 3) {
+      const a = orig[i],
+        b = orig[i + 1],
+        c = orig[i + 2],
+        x = (pts.getX(a) + pts.getX(b) + pts.getX(c)) / 3,
+        z = (pts.getZ(a) + pts.getZ(b) + pts.getZ(c)) / 3
+      indices[pr.sample(x, z, 1) < 5.9 ? 0 : 1].push(a, b, c)
+    }
+    floor.setIndex(indices.flat())
+    floor.addGroup(0, indices[0].length, 0)
+    floor.addGroup(indices[0].length, indices[1].length, 1)
+    const ground = add(root, floor, [m.paving, m.mud])
+    ground.receiveShadow = true
+    t.ground.push(floor)
+    for (const [x, z, name] of a.routes.sites) {
+      if (!within(x, z)) continue
+      const y = pr.height(x, z),
+        id = a.routes.sites.findIndex((k) => k[2] === name)
+      const along = a.routes.roads[0],
+        index = along.findIndex((k) => k[0] === x && k[1] === z)
+      const next = along[index + 1] || [x, z - 40]
+      const heading = index === -1 ? 0 : Math.atan2(x - next[0], z - next[1])
+      for (const sign of [-1, 1]) {
+        for (let k = -2; k <= 2; k++) {
+          let dx = x + sign * (14 + r() * 4),
+            dz = z + k * 17 + sign * 2
+          if (id === 95 && k > 0) continue
+          if (pr.sample(dx, dz, 1) < 8 || !clearance(dx, dz, 6.5)) continue
+          this.pagoda(b, dx, pr.height(dx, dz), dz, 1 + ((id + Math.abs(k) + sign + 20) % 3), 9 + r() * 3)
+          this.block(t, dx, dz, 4.3)
+        }
+        for (let j = 1; j <= 8; j++) {
+          const dx = x + sign * (6.8 + Math.sin(j) * 0.63),
+            dz = z + j * 4.77
+          if (pr.sample(dx, dz, 1) > 3.5) this.lantern(t, dx, pr.height(dx, dz), dz, true)
+        }
+        const sx = x + sign * 12,
+          sz = z - 11
+        b.prop('idol', sx, pr.height(sx, sz), sz, 12, -sign * 1.57)
+        this.gate(t, x + sign * 23, pr.height(x + sign * 23, z + 6), z + 6, PI * 0.5, true, 6.8)
+      }
+      this.gate(t, x, y, z, heading, id % 4 === 0, 10)
+      if (index !== -1 && clearance(x + 32, z - 37, 9))
+        this.pagoda(b, x + 32, pr.height(x + 32, z - 37), z - 37, 4 + (index % 3), 14)
+    }
+    // A hand-placed approach keeps the first street readable from the shrine.
+    if (within(0, 4648)) {
+      this.gate(t, 0, pr.height(0, 4631), 4631, 0)
+      for (let s of [-1, 1]) {
+        for (let j = 0; j < 6; j++) {
+          const x = s * (11.2 + 1.34 * Math.cos(j)),
+            z = 4642 - j * 13.47,
+            y = pr.height(x, z)
+          this.pagoda(b, x, y, z, j % 3 === 0 ? 3 : 1 + (j % 2), 8.2)
+          this.block(t, x, z, 3.31)
+          const xx = s * 5.77
+          b.item(pole, m.red, xx, y + 2.16, z, 0.145, 4.37, 0.145)
+          b.item(plank, m.dark, xx, y + 4.12, z, 2.66, 0.146, 0.17)
+          b.item(pennant, m.fabric, xx - s * 0.56, y + 2.49, z, 0.93, 3.12, 1)
+          this.lantern(t, xx + s * 0.78, y + 3.55, z)
+          this.lantern(t, 4.24 * s, pr.height(s * 4.24, z + 1.9), z + 1.9, true)
+          for (let k = 0; k < 3; k++) b.prop('fern', s * (3.85 + r()), y, z - r() * 3, 1.82, r() * 6)
+        }
+        for (let j = 0; j < 72; j++) {
+          const z = 4649 - j * 0.94,
+            x = s * 5.75
+          b.item(plank, m.timber, x, pr.height(x, z) + 0.009, z, 2.28, 0.105, 0.946)
+        }
+        for (let j = 0; j < 12; j++) {
+          let x = s * (4.85 + r() * 1.15),
+            z = 4646 - j * 0.33
+          this.bamboo(t, x, pr.height(x, z), z, 1.01 + r() * 0.36, r() * 6)
+        }
+        b.prop('pine', s * 7.85, pr.height(s * 7.85, 4638), 4638, 1.66, PI * s)
+      }
+    }
+    for (const x of pr.data.bridges)
+      if (within(x, 0)) {
+        for (let j = -20; j <= 20; j++) {
+          const y = pr.height(x, j)
+          b.item(plank, m.timber, x, y - 0.126, j, 7.95, 0.245, 1.03, 0, j * 0.0069)
+          for (const sign of [-1, 1]) {
+            b.item(plank, m.red, x + sign * 3.6, y + 0.84, j, 0.148, 0.13, 1.06, 0, j * 0.0069)
+            if (j % 3 === 0) b.item(pole, m.dark, x + sign * 3.6, y + 0.46, j, 0.198, 1.03, 0.198)
+            if (j % 9 === 0) this.lantern(t, x + sign * 3.6, y + 1.51, j)
+          }
+        }
+        for (const z of [-22, 22]) this.gate(t, x, pr.height(x, z), z, 0, false, 8.9)
+      }
+    for (let i = 0; i < 84; i++) {
+      const x = x0 + r() * W,
+        z = z0 + r() * W,
+        y = pr.sample(x, z),
+        d = pr.sample(x, z, 1)
+      if (d < 4.5 || Math.abs(z) < 23 || !clearance(x, z, i % 17 ? 3.6 : 10)) continue
+      const size = 0.77 + r() * 0.79
+      if (i % 17 === 0 && d > 20) {
+        b.prop('cliff', x, y - 2, z, size * 4.91, r() * 6.28)
+        this.block(t, x, z, 4.1)
+      } else if (i % 9 === 0 && d > 10) {
+        b.prop(i % 2 ? 'tree' : 'pine', x, y - 0.23, z, 1.93 * size, r() * 6.28)
+        this.block(t, x, z, 0.4)
+      } else if (i % 5 === 0 && d > 8) {
+        for (let k = 0; k < 6; k++) {
+          const px = x + Math.cos(k * 5) * 1.42,
+            pz = z + Math.sin(k * 5) * 1.39
+          this.bamboo(t, px, pr.sample(px, pz), pz, size * (0.77 + r() * 0.36), r() * 6)
+        }
+      } else if (i % 3 === 0) b.prop(i % 2 ? 'fern' : 'shrub', x, y - 0.043, z, size * 2, r() * 6)
+      else if (i % 2) b.prop('boulder', x, y - 0.19, z, 3.35 * size, r() * 6)
+    }
+    // Leaf litter follows road margins. The same two-sided leaf mesh is shared by every tile.
+    for (let i = 0; i < 310; i++) {
+      const x = x0 + r() * W,
+        z = z0 + r() * W,
+        d = pr.sample(x, z, 1)
+      if (d < 1.75 || d > 7.6 || Math.abs(z) < 24) continue
+      for (let k = 0; k < 4; k++) {
+        const px = x + r() - 0.5,
+          pz = z + r() - 0.5
+        b.item(
+          petal,
+          k % 3 ? m.fabric : m.brass,
+          px,
+          pr.sample(px, pz) + 0.013,
+          pz,
+          0.087,
+          0.043,
+          0.124 + r() * 0.07,
+          r() * 6.28,
+        )
+      }
+    }
+    this.wayside(t, within)
+    this.sideCourts(t, within)
+    for (const s of this.seeds) if (within(s.x, s.z)) this.piece(t, s, pr.point(s.x, s.z))
+    for (const e of a.manifest.placements || [])
+      if (within(e.x, e.z)) {
+        b.prop(e.prop, e.x, pr.height(e.x, e.z) + (e.lift || 0), e.z, e.scale || 1, e.yaw || 0)
+        if (e.radius) t.solid.push({ x: e.x, z: e.z, r: e.radius })
+      }
+    b.flush()
+    this.scene.add(root)
+    return t
+  }
+  sideCourts(t, within) {
+    const { b } = t,
+      m = this.m
+    for (const q of this.state.quests) {
+      if (q.type === 'chest' || !within(q.pos.x, q.pos.z)) continue
+      const { x, z } = q.pos,
+        sign = Math.sign(x - this.state.enemies[q.id >> 1].pos.x)
+      const ruin = q.type === 'hunt'
+      this.gate(t, x - sign * 7.1, this.height(x - sign * 7.1, z), z, PI * 0.5, ruin, 8)
+      for (const side of [-1, 1]) {
+        const az = z + side * 8.3
+        for (let i = -3; i <= 3; i++) {
+          const ax = x + i * 2.03,
+            ground = this.height(ax, az)
+          if (
+            this.seeds.some((it) => Math.hypot(it.x - ax, it.z - az) < 2.3) ||
+            this.province.sample(ax, az, 1) < 4
+          )
+            continue
+          const high = ruin ? 1 + ((i * i + q.id) % 4) : 4
+          for (let k = 0; k < high; k++)
+            b.item(
+              plank,
+              m.rock,
+              ax,
+              ground + k * 0.54 + 0.12,
+              az,
+              2.01,
+              0.56,
+              0.93,
+              0,
+              0,
+              ruin ? 0.043 * Math.sin(i + k) : 0,
+            )
+          b.item(plank, m.roof, ax, ground + high * 0.54 - 0.045, az, 2.1, 0.21, 1.29)
+          this.block(t, ax, az, 1.09)
+        }
+        const px = x + 5.6 * sign,
+          pz = z + side * 4.6,
+          py = this.height(px, pz)
+        this.lantern(t, px, py, pz, true)
+        if (ruin) b.prop('log', px + sign * 2, py, pz, 2.7, side)
+        else b.prop('idol', px + sign * 2, py, pz, 10, -sign * 1.6)
+      }
+    }
+  }
+  wayside(t, within) {
+    const m = this.m,
+      pr = this.province,
+      b = t.b
+    for (const spot of this.state.posts) {
+      const { pos: p, n, heading, main } = spot
+      if (!within(p.x, p.z) || Math.abs(p.z) < 29) continue
+      const side = n % 2 ? -1 : 1,
+        point = (dx, dz) =>
+          pr.point(
+            p.x + dx * Math.cos(heading) + dz * Math.sin(heading),
+            p.z - dx * Math.sin(heading) + dz * Math.cos(heading),
+          )
+      for (const s of [-1, 1]) {
+        const o = point(s * 4.62, 0)
+        this.lantern(t, o.x, o.y, o.z, true)
+        if (!main && n % 3) continue
+        if (n % 3 === 0) {
+          const hut = point(s * 14, 2)
+          if (
+            pr.sample(hut.x, hut.z, 1) > 8 &&
+            !this.seeds.some((s) => Math.hypot(s.x - hut.x, s.z - hut.z) < 6)
+          ) {
+            this.pagoda(b, hut.x, hut.y, hut.z, 1 + (n % 2), 8.5)
+            this.block(t, hut.x, hut.z, 3.1)
+          }
+        } else {
+          for (let i = -3; i <= 3; i++) {
+            const c = point(s * 9, i * 2.15)
+            if (
+              pr.sample(c.x, c.z, 1) < 4 ||
+              this.seeds.some((s) => Math.hypot(s.x - c.x, s.z - c.z) < 3.1)
+            )
+              continue
+            const h = 1.85 + Math.sin(i * 6.9 + n) * 1.1
+            b.item(plank, m.rock, c.x, c.y + h * 0.5 - 0.28, c.z, 1.28, h + 0.68, 2.18, heading)
+            b.item(plank, m.roof, c.x, c.y + h, c.z, 1.64, 0.22, 2.24, heading)
+            this.block(t, c.x, c.z, 0.92)
+          }
+        }
+      }
+      if (n % 3 === 0) this.gate(t, p.x, p.y, p.z, heading, n % 2 === 0)
+      if (!main && n % 4 !== 0) continue
+      if (n % 5 === 2) {
+        const fallen = point(-side * 7, -6)
+        if (pr.sample(fallen.x, fallen.z, 1) > 5)
+          b.prop('log', fallen.x, fallen.y - 0.12, fallen.z, 2.93, heading + 0.51)
+      }
+      const pile = point(side * 3.8, 3.5)
+      if (this.seeds.some((s) => Math.hypot(s.x - pile.x, s.z - pile.z) < 2)) continue
+      const key = pile.x.toFixed(2) + '/' + pile.z.toFixed(2)
+      if (!this.state.broken.has(key)) {
+        const group = buildContainer(t.root, n % 2 ? 'crate' : 'barrel', m)
+        group.position.copy(pile)
+        group.rotation.y = heading
+        const ob = { key, group, pos: pile, x: pile.x, z: pile.z, r: 0.55, dead: false }
+        t.solid.push(ob)
+        t.debris.push(ob)
+      }
+      const pit = point(-side * 6.3, 1.7)
+      b.prop('burner', pit.x, pit.y, pit.z, 1.2)
+      b.item(orb, m.fire, pit.x, pit.y + 0.23, pit.z, 0.63, 0.57, 0.63, 0, 0, 0, true)
+      t.lamps.push({ pos: pit.clone().add(V(0, 0.66, 0)), color: 0xff400d })
+    }
+  }
+  restart() {
+    for (const t of this.tiles.values()) {
+      detach(t.root)
+      t.ground.forEach((g) => g.dispose())
+    }
+    this.tiles.clear()
+    this.region = null
+    this.stream(this.state.player)
+  }
+  stream(pos) {
+    const x = Math.floor(pos.x / W),
+      z = Math.floor(pos.z / W),
+      id = x + ':' + z
+    this.backdrop.position.set(pos.x, pos.y - 6, pos.z)
+    this.water.position.x = pos.x
+    this.water.visible = Math.abs(pos.z) < 130
+    if (this.region === id) return
+    this.region = id
+    this.eye = null
+    for (const [key, t] of this.tiles) {
+      const [a, b] = key.split(':').map(Number)
+      if (Math.abs(a - x) > 1 || Math.abs(b - z) > 1) {
+        detach(t.root)
+        t.ground.forEach((g) => g.dispose())
+        this.tiles.delete(key)
+      }
+    }
+    for (let i = x - 1; i <= x + 1; i++)
+      for (let j = z - 1; j <= z + 1; j++) {
+        const key = i + ':' + j
+        if (!this.tiles.has(key)) this.tiles.set(key, this.build(i, j))
+      }
+    const values = Array.from(this.tiles.values())
+    this.solid = values.flatMap((t) => t.solid)
+    this.breakables = values.flatMap((t) => t.debris)
+    this.lamps = values.flatMap((t) => t.lamps)
+    this.items = values.flatMap((t) => t.items)
+  }
+  cull(camera) {
+    const p = camera.position
+    if (this.eye && p.distanceToSquared(this.eye) < 1.4) return
+    this.eye = p.clone()
+    for (const t of this.tiles.values()) {
+      for (const obj of t.root.children) {
+        const { batch, range } = obj.userData
+        if (!batch) continue
+        let count = 0
+        for (const mat of batch) {
+          const m = mat.elements
+          if ((m[12] - p.x) ** 2 + (m[14] - p.z) ** 2 < range * range) obj.setMatrixAt(count++, mat)
+        }
+        obj.visible = !!count
+        obj.count = count
+        obj.instanceMatrix.needsUpdate = true
+      }
+    }
+  }
+  light(pos, time) {
+    this.lamps.sort((a, b) => a.pos.distanceToSquared(pos) - b.pos.distanceToSquared(pos))
+    this.points.forEach((light, i) => {
+      const l = this.lamps[i]
+      light.intensity = l
+        ? Math.max(0, 1 - dist(pos, l.pos) / 28) * (15 + 2.3 * Math.sin(time * 7.2 + i))
+        : 0
+      if (l) {
+        light.position.copy(l.pos)
+        light.color.set(l.color)
+      }
+    })
+    for (const it of this.items) {
+      it.group.visible =
+        it.type === 'memory'
+          ? !this.state.data.memories.includes(it.id)
+          : !this.state.data.treasures.includes(it.id)
+      it.gem.rotation.y = time * 1.3
+    }
+  }
+}

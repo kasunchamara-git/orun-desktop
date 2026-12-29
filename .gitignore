@@ -1,0 +1,9 @@
+node_modules/
+.DS_Store
+*.log
+*.zip
+.vercel/
+.env*
+
+Workshop/built/
+Workshop/deps/*.so

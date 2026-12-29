@@ -1,0 +1,30 @@
+ORUN  /  THE DEBT OF RAIN     0.5     DESKTOP WEB
+
+The story, interface, procedural architecture, valley, armor, weapons and
+gameplay were developed for this project. The References folder includes
+earlier character designs made with OpenAI image generation and captures
+of the earlier game models. Current characters use new fitted parts.
+
+Three.js r180 and included examples modules, MIT. See three.txt.
+
+Quaternius, CC0 1.0
+Universal Base Characters, Universal Animation Library 1 and 2 Standard.
+The selected clips were retargeted to the base skeleton and reduced.
+The authored equipment is skinned onto that skeleton. The optional
+Workshop contains the original base and animation GLBs as well as the
+adapted generator. Meshoptimizer and ozz-animation are used for offline
+processing. See meshoptimizer.txt and ozz-animation.txt.
+
+Poly Haven, CC0 1.0
+Game-ready derivatives of tree_small_02, island_tree_01, rock_face_01,
+shrub_03, fern_02, rock_07, stone_fire_pit, horse_statue_01 and
+dead_tree_trunk. The ground and material library uses mossy_cobblestone,
+mossy_stone_wall, forest_ground_04, medieval_wood, brown_leather and
+aerial_rocks_02. The sky is qwantani_dusk_2_puresky. Some meshes were
+reduced offline. Material channels are supplemented at runtime.
+
+Cormorant Garamond, Barlow Condensed and DM Mono use the SIL Open Font
+License 1.1. See cormorant.txt, barlow-condensed.txt and dm-mono.txt.
+
+Tide and storm ambience were produced with OpenAI Sound for earlier
+versions of the project. Combat and interface effects use Web Audio.

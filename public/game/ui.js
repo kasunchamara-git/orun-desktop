@@ -1,0 +1,506 @@
+import { arts } from './arts.js'
+import { V, dist, delta, angle, store, clamp } from './core.js'
+import { weapons, stats } from './weapon.js'
+import { prices, resources } from './progression.js'
+import { pages, presets, defaults, defaultKeys, controls, keyName } from './settings.js'
+const $ = (id) => document.getElementById(id)
+const btn = (text, action, cls = '', disabled = false) =>
+  `<button data-act="${action}" class="${cls}" ${disabled ? 'disabled' : ''}>${text}</button>`
+const bar = (id, x) => ($(id).style.transform = 'scaleX(' + clamp(x, 0, 1) + ')')
+const tabs = ['Journal', 'Map', 'Arsenal', ...Object.keys(pages)]
+const mouse = ['LMB　Swift chain', 'RMB　Deflect / guard', 'MMB　Surge / finish', 'Wheel　Change weapon']
+const num = (n) => String(n).padStart(2, '0')
+export class UI {
+  constructor(g) {
+    this.g = g
+    this.openedFromHome = true
+    this.listening = null
+    const root = $('content')
+    root.addEventListener('click', (e) => {
+      const a = e.target.closest('button')?.dataset.act
+      if (!a) return
+      g.sound.unlock()
+      g.sound.fx('brush')
+      this.activate(a)
+    })
+    root.addEventListener('mouseover', (e) => {
+      if (e.target.closest('button,select,input')) g.sound.fx('tick')
+    })
+    root.addEventListener('input', (e) => this.input(e.target))
+    document.querySelector('.fireflies').innerHTML = Array.from(
+      { length: 54 },
+      (_, i) =>
+        `<i style="left:${(i * 49) % 101}%;top:${45 + ((i * 23) % 64)}%;animation-delay:-${(i * 1.35) % 8}s"></i>`,
+    ).join('')
+  }
+  input(el) {
+    const k = el.dataset.option
+    if (!k) return
+    const g = this.g,
+      s = g.cfg
+    s[k] = el.type === 'checkbox' ? el.checked : +el.value
+    if (el.type === 'range') el.nextElementSibling.textContent = s[k] + '%'
+    if (k === 'preset' && s.preset !== 4) {
+      Object.assign(s, presets[s.preset])
+      this.draw()
+    } else if (k in presets[0]) {
+      s.preset = 4
+      document.querySelector('[data-option=preset]').value = 4
+    }
+    g.apply()
+  }
+  activate(action) {
+    const g = this.g,
+      j = g.j,
+      c = g.combat,
+      [id, n] = action.split(':')
+    if (tabs.includes(id)) {
+      g.open(id)
+      return
+    }
+    switch (id) {
+      case 'continue':
+        g.begin()
+        break
+      case 'start':
+        g.open('Difficulty')
+        break
+      case 'trial':
+        g.begin(true)
+        break
+      case 'level':
+        j.newGame(+n)
+        g.world.restart()
+        g.open('Prologue')
+        break
+      case 'back':
+        g.resume()
+        break
+      case 'home':
+        g.home()
+        break
+      case 'retry':
+        g.begin(g.trial)
+        break
+      case 'bind':
+        this.listening = n
+        this.draw(true)
+        break
+      case 'defaults':
+        g.cfg = { ...defaults }
+        g.input.keys = { ...defaultKeys }
+        store('keys', g.input.keys)
+        g.apply()
+        this.draw()
+        break
+      case 'upgrade':
+        if (j.upgrade(+n)) {
+          g.sound.fx('bell')
+          if (j.data.weapon === +n) g.hero.equip(+n, j.data.levels[+n])
+          this.draw(true)
+        }
+        break
+      case 'equip':
+        c.switchWeapon(+n)
+        this.draw(true)
+        break
+      case 'clear':
+        j.mark(null, '')
+        this.draw()
+        break
+      case 'warp':
+        g.warp(+n)
+        break
+      case 'mark': {
+        const q = j.quests[+n]
+        j.mark(q.pos, q.name)
+        g.resume()
+        break
+      }
+      case 'boon':
+        j.data.boons.push(+n)
+        c.hp = c.maxHP
+        if (+n === 1) c.essence = Math.min(100, c.essence + 30)
+        j.save()
+        g.open('Passage')
+        break
+      case 'end':
+        j.data.ending = n
+        if (!j.data.ends.includes(n)) j.data.ends.push(n)
+        j.save()
+        g.open('Dawn')
+        break
+      case 'story':
+        g.open('How')
+        break
+    }
+  }
+  card(title, subtitle, body, actions) {
+    return `<section class="card"><div class="brand">${subtitle}</div><h2>${title}</h2>${body}${actions}</section>`
+  }
+  draw(preserve = false) {
+    const g = this.g,
+      j = g.j,
+      d = j.data,
+      mode = g.menu,
+      root = $('content')
+    const offset = preserve ? root.querySelector('.scroll')?.scrollTop || 0 : 0
+    $('hud').hidden = !!mode
+    $('menu').hidden = !mode
+    $('menu').className = mode === 'Home' ? 'home' : ''
+    $('world').classList.toggle('blurred', !!mode && mode !== 'Home')
+    if (!mode) {
+      root.innerHTML = ''
+      return
+    }
+    if (!preserve) this.listening = null
+    const back = btn('Return', 'back'),
+      resume = btn('Return to the road', 'back', 'primary')
+    let html = ''
+    switch (mode) {
+      case 'Home':
+        html = `<div class="logo"><span class="seal">雨</span><div class="brand">ORUN　 /　 THE TEN SEALS</div></div>
+      <h1>The Debt<br><i>of Rain</i></h1><p>Every storm costs a memory.</p><div class="actions">
+      ${d.active ? btn(d.ending ? 'Roam the province' : 'Continue　 /　' + num(Math.min(10, d.chapter + 1)) + ' <span>◆</span>', 'continue', 'primary wide') : ''}
+      ${btn(d.active ? 'New journey' : 'Begin the journey <span>◆</span>', 'start', d.active ? 'wide' : 'primary wide')}
+      ${btn('Sword school', 'story')}${btn('Settings', 'Graphics')}${d.ends.length ? btn('Endless trial', 'trial', 'wide') : ''}</div>
+      <footer>DESKTOP　 /　 WEBGL 2　　 ·　　 ENDINGS　${d.ends.length} / 2</footer>`
+        break
+      case 'Difficulty':
+        html = this.card(
+          'Choose your oath',
+          'THE ROAD NORTH',
+          `<p>${d.active ? 'Choosing a new oath replaces this journey. Your endings and record remain.' : 'Ten seals hold the old canals shut. The north road leads to the Crown Sluice.'}</p>`,
+          [
+            'Apprentice　 /　 Slower strikes',
+            'Keeper　 /　 The intended challenge',
+            'Unforgiving　 /　 Severe damage',
+          ]
+            .map((v, i) => btn(v, 'level:' + i, i === 1 ? 'primary' : ''))
+            .join('') + back,
+        )
+        break
+      case 'Prologue':
+        html = this.card(
+          'A storm for a memory',
+          'ACT I　 /　 THE COPPER STEPS',
+          `<p>It has rained for the first time in seven years. This morning a potter forgot how to make a cup. The bells have taken another payment.</p><p>“I hid the stolen skills in my weaving, Kesara. Hold the steps until morning. Whatever you hear, do not pull me up.”</p><div class="sub">Ila　 /　 Your sister</div><p>Walk north from the shrine. Watch for blue flashes to deflect and red flashes to dodge.</p>`,
+          btn('Take the road', 'continue', 'primary'),
+        )
+        break
+      case 'How':
+        html = this.card(
+          'The sword school',
+          'COMBAT　 /　 MOUSE & KEYBOARD',
+          `<p>Chain four left clicks. After landing a cut, click right to break posture or use Shift + right click. Hold right to guard.</p><p style="color:#79caff">Blue • Tap right just before impact. A perfect deflect breaks posture and carries you behind your attacker.</p><p style="color:#ff8871">Red • Guard fails. Dodge just before impact with Space or Shift and a direction.</p><p>Middle click spends 55 Essence on your weapon’s surge. When a guard breaks, get close and middle click for a finisher. Switch weapons to recover Sha-Chi.</p><p>Visit shrines to heal. Recover gold memories. Open chests with the interaction key and spend materials in the Arsenal.</p>`,
+          btn('View all bindings', 'Controls', 'primary') + back,
+        )
+        break
+      case 'Fallen':
+        html = this.card(
+          'The bell tolls',
+          g.trial ? 'ENDLESS TRIAL' : 'A MEMORY LOST',
+          `<p>${g.trial ? 'Keepers defeated　' + g.trialCount : 'Return to your last shrine. Defeated enemies and collected items stay recorded.'}</p>`,
+          btn('Try again', 'retry', 'primary') + btn('Title screen', 'home'),
+        )
+        break
+      case 'Boon':
+        html = this.card(
+          'Keep one memory',
+          'OATH FULFILLED',
+          '<p>Choose a gift for the remainder of this journey.</p>',
+          ['Bronze edge　 +14% attack', 'Deep well　 +30 starting Essence', 'Red thread　 +25 vitality']
+            .map((x, i) => btn(x, 'boon:' + i))
+            .join(''),
+        )
+        break
+      case 'Passage':
+        html = this.card(
+          d.chapter === 4 ? 'The river of vows' : 'The key to the lake',
+          d.chapter === 4 ? 'ACT II　 /　 THE HALL OF HANDS' : 'ACT III　 /　 THE CROWN SLUICE',
+          d.chapter === 4
+            ? '<p>A woven thumbprint matches the mark on a broken cup. Ila is saving a village, one gesture at a time. Beyond the river, your teacher guards the last gate.</p>'
+            : '<p>Vey cannot tie the cord around his own fingers. You tie it for him. In his palm lies a key. Beneath the water, Ila taps twice, waits, then taps again.</p>',
+          resume,
+        )
+        break
+      case 'Choice':
+        html = this.card(
+          'The last payment',
+          'CROWN SLUICE',
+          '<p>The buried canal can save the valley. To turn the final wheel the bell demands one skill, freely given.</p><p>Ila answers with three knocks. She is ready.</p>',
+          btn('Give the sword', 'end:sword', 'primary') + btn('Give the loom', 'end:loom'),
+        )
+        break
+      case 'Dawn':
+        html = this.card(
+          d.ending === 'sword' ? 'The first lesson' : 'A crooked thread',
+          'DAWN　 /　 ' + d.ends.length + ' OF 2 ENDINGS',
+          d.ending === 'sword'
+            ? '<p>A potter remembers his hands. You cannot remember how to hold a sword. Ila moves your fingers onto the hilt and taps out the first lesson.</p>'
+            : '<p>The valley grows green. Ila forgets weaving. In the old sword school, where every craft is taught twice, she holds her first crooked length of cloth.</p>',
+          resume + btn('Main menu', 'home'),
+        )
+        break
+      default: {
+        const items = tabs.filter((x) => !this.openedFromHome || pages[x])
+        html = `<section class="panel"><header><span class="seal">雨</span><h2>${mode}</h2><span class="right note">THE DEBT OF RAIN　 /　 ${this.openedFromHome ? 'OPTIONS' : 'PAUSED'}</span></header>
+    <nav class="tabs">${items.map((n) => btn(n, n, n === mode ? 'active' : '')).join('')}</nav>
+    <div class="scroll">${this.page(mode)}</div>
+    <footer>${this.openedFromHome ? btn('Title screen', 'home') : btn('Main menu', 'home')}<span>${j.writable === false ? 'Storage unavailable' : pages[mode] ? 'Changes apply immediately' : 'Orun　 /　 The ten seals'}</span>
+    ${pages[mode] ? btn('Reset options', 'defaults') : ''}${btn(this.openedFromHome ? 'Back' : 'Resume', 'back', 'primary')}</footer></section>`
+      }
+    }
+    root.innerHTML = html
+    if (!preserve) {
+      root.classList.remove('reveal')
+      void root.offsetWidth
+      root.classList.add('reveal')
+    }
+    const scroll = root.querySelector('.scroll')
+    if (scroll) scroll.scrollTop = offset
+    if (mode === 'Map') this.map()
+  }
+  page(mode) {
+    const g = this.g,
+      j = g.j,
+      d = j.data
+    if (pages[mode]) {
+      let html = pages[mode]
+        .map(([key, label, kind, max]) => {
+          const val = g.cfg[key],
+            attr = 'data-option="' + key + '" aria-label="' + label + '"'
+          let field
+          if (Array.isArray(kind))
+            field = `<select ${attr}>${kind
+              .map((text, i) => {
+                const v = max?.[i] ?? i
+                return `<option value="${v}" ${val === v ? 'selected' : ''}>${text}</option>`
+              })
+              .join('')}</select>`
+          else if (kind !== undefined)
+            field = `<div><input type="range" ${attr} min="${kind}" max="${max}" value="${val}"><output>${val}%</output></div>`
+          else field = `<input ${attr} type="checkbox" ${val ? 'checked' : ''}>`
+          return '<label class="row">' + label + field + '</label>'
+        })
+        .join('')
+      if (mode === 'Controls') {
+        html +=
+          '<div class="sub">Mouse　 /　 Combat styles</div><div class="keys">' +
+          mouse.map((x) => '<div class="row">' + x + '</div>').join('') +
+          '</div><div class="sub">Keyboard　 /　 Choose a binding, then press a new key. Conflicts swap.</div>'
+        html +=
+          '<div class="keys">' +
+          Object.keys(defaultKeys)
+            .map(
+              (k, i) =>
+                '<div class="row">' +
+                controls[i] +
+                btn(
+                  this.listening === k ? 'Press key…' : keyName(g.input.keys[k]),
+                  'bind:' + k,
+                  this.listening === k ? 'active' : '',
+                ) +
+                '</div>',
+            )
+            .join('') +
+          '</div>'
+      }
+      return html
+    }
+    if (mode === 'Arsenal') {
+      return (
+        '<div class="sub">' +
+        resources.map((n, i) => d.bag[i] + ' ' + n).join('　　 ') +
+        '</div><div class="grid">' +
+        weapons
+          .map((weapon, i) => {
+            const tier = d.levels[i],
+              s = stats(i, tier),
+              p = prices[tier]
+            return `<div class="item"><div class="note" style="color:#${s.color.toString(16).padStart(6, '0')}">TIER ${tier + 1}　/　${s.style}</div>
+    <h3>${s.name}</h3><p>Attack ${s.damage}　 Break ${s.break}　 Magic ${Math.round(100 * s.magic)}%</p>
+    <div class="sub">${p ? p.map((n, i) => n + ' ' + ['shards', 'amber', 'seals'][i]).join(' · ') : 'Fully tempered'}</div>
+    ${btn(i === d.weapon ? 'Equipped' : 'Equip', 'equip:' + i, '', i === d.weapon || !!g.combat.move)}
+    ${btn('Temper', 'upgrade:' + i, 'primary', !p || p.some((n, k) => d.bag[k] < n) || !!g.combat.move)}<p>${s.burst}　 /　 55 Essence</p></div>`
+          })
+          .join('') +
+        '</div><p>Break chests open with the interact key. Hunts and story duels reward seals. Finish any current attack before changing equipment.</p>'
+      )
+    }
+    if (mode === 'Map')
+      return `<div class="mapgrid"><canvas id="atlas" width="940" height="940"></canvas><div><div class="sub">10 × 10 km　 /　 North up</div><h3 id="site">${g.area}</h3><p id="history">Hover over a landmark for its name. Click to pin a destination. Select a lit shrine to travel.</p><p>Gold rings　Memories<br>Red dots　Patrols<br>Jade diamonds　Shrines<br>White arrow　Kesara</p><div id="routeHint" class="sub">${j.pin ? 'Pinned　' + j.pinTitle : 'Target　' + j.objective}</div>${btn('Clear pin', 'clear')}<div id="warp"></div><p>Use ${keyName(g.input.keys.wind)} to follow roads outside combat. Cross wild ground by hand.</p></div></div>`
+    const count = d.kills.filter((i) => i >= 10).length
+    return `<div class="sub">SEALS ${d.chapter}/10　 ·　 PATROLS ${count}/50　 ·　 SHRINES ${d.shrines.length}/30　 ·　 PLACES ${d.visited.length}/100</div>
+  <h3>${g.trial ? 'Endless trial' : j.objective}</h3><p>${j.seal < 10 ? j.pr.legend.lore[j.seal] : 'The canals run again. Search for the last memories.'}</p>
+  <div class="sub">Side missions　 /　 ${d.missions.length} of 20　 ·　 Treasures ${d.treasures.length}/30</div><div class="grid">
+  ${j.quests
+    .map((q, i) => ({ ...q, i }))
+    .filter((q) => q.type !== 'chest')
+    .sort((a, b) => dist(a.pos, g.hero.pos) - dist(b.pos, g.hero.pos))
+    .map(
+      (q) =>
+        `<div class="item"><div class="note">${q.type === 'hunt' ? 'Monster hunt' : 'Ambush shrine'}　 /　 ${Math.round(dist(q.pos, g.hero.pos))} m</div><h3>${q.name}</h3>${btn(d.missions.includes(q.id) ? 'Complete' : 'Track mission', 'mark:' + q.i, '', d.missions.includes(q.id) || g.trial)}</div>`,
+    )
+    .join('')}</div>
+  <div class="sub">Recovered memories　 /　 ${d.memories.length} of 20</div>${d.memories.map((i) => '<h3>' + j.pr.legend.find_names[i] + '</h3><p>' + j.pr.legend.fragments[i] + '</p>').join('')}`
+  }
+  map() {
+    const g = this.g,
+      j = g.j,
+      d = j.data,
+      c = $('atlas'),
+      ctx = c.getContext('2d'),
+      f = 940 / 10000
+    const screen = (v) => 470 + v * f
+    const draw = () => {
+      ctx.fillStyle = '#142c30'
+      ctx.fillRect(0, 0, 940, 940)
+      ctx.fillStyle = '#486b76'
+      ctx.fillRect(0, 466, 940, 8)
+      ctx.lineWidth = 1
+      ctx.strokeStyle = '#ffffff19'
+      for (let i = 0; i < 10; i++) for (let k = 0; k < 10; k++) ctx.strokeRect(i * 94, k * 94, 94, 94)
+      ctx.strokeStyle = '#aa8e5d'
+      ctx.lineWidth = 2
+      for (const road of j.pr.data.roads) {
+        ctx.beginPath()
+        road.forEach(([x, z]) => ctx.lineTo(screen(x), screen(z)))
+        ctx.stroke()
+      }
+      const dot = (p, color, r, shape = 'dot') => {
+        ctx.save()
+        ctx.translate(screen(p.x), screen(p.z))
+        ctx.fillStyle = color
+        ctx.strokeStyle = color
+        ctx.beginPath()
+        if (shape === 'diamond') {
+          ctx.rotate(Math.PI / 4)
+          ctx.fillRect(-r, -r, 2 * r, 2 * r)
+        } else if (shape === 'arrow') {
+          ctx.rotate(-g.yaw)
+          ctx.moveTo(0, 13)
+          ctx.lineTo(-10, -11)
+          ctx.lineTo(0, -6)
+          ctx.lineTo(10, -11)
+          ctx.fill()
+        } else {
+          ctx.arc(0, 0, r, 0, Math.PI * 2)
+          shape === 'ring' ? ctx.stroke() : ctx.fill()
+        }
+        ctx.restore()
+      }
+      j.locations.forEach((p, i) => dot(p, d.visited.includes(i) ? '#ffe9b3' : '#a7a08e', 5))
+      j.shrines.forEach((p, i) => dot(p, d.shrines.includes(i) ? '#53ffee' : '#428c90', 7, 'diamond'))
+      j.memories.forEach((p, i) => {
+        if (!d.memories.includes(i)) dot(p, '#ffc672', 9, 'ring')
+      })
+      j.enemies.forEach((e) => {
+        if (!d.kills.includes(e.id) && (!e.story || e.id === j.seal))
+          dot(e.pos, e.story ? '#ffad53' : '#ff5632', e.story ? 16 : 4, e.story ? 'ring' : 'dot')
+      })
+      if (j.pin) dot(j.pin, '#fff', 18, 'ring')
+      dot(g.hero.pos, 'white', 9, 'arrow')
+    }
+    const select = (e, click = false) => {
+      const rect = c.getBoundingClientRect(),
+        x = 10000 * ((e.clientX - rect.left) / rect.width - 0.5),
+        z = 10000 * ((e.clientY - rect.top) / rect.height - 0.5),
+        p = V(x, 0, z)
+      const i = j.locations.findIndex((b) => dist(b, p) < 210),
+        s = j.shrines.findIndex((b) => dist(b, p) < 132)
+      const label = i < 0 ? 'Wild ground' : j.pr.data.sites[i][2]
+      $('site').textContent = label
+      $('history').textContent =
+        i >= 0 && d.visited.includes(i) ? j.pr.legend.notes[i] : 'Explore the area to uncover its history.'
+      if (click && !g.trial) {
+        j.mark(s >= 0 ? j.shrines[s] : i >= 0 ? j.locations[i] : j.pr.point(x, z), label)
+        $('routeHint').textContent = 'Pinned　' + label
+        $('warp').innerHTML =
+          s >= 0 && d.shrines.includes(s)
+            ? btn('Travel to shrine', 'warp:' + s, 'primary', g.combat.engaged)
+            : ''
+        draw()
+      }
+    }
+    c.onmousemove = (e) => select(e)
+    c.onclick = (e) => select(e, true)
+    draw()
+  }
+  update() {
+    const { g } = this,
+      c = g.combat,
+      h = g.hero,
+      d = g.j.data,
+      f = c.focus,
+      j = g.j
+    const kn = (k) => keyName(g.input.keys[k])
+    bar('hp', c.hp / c.maxHP)
+    bar('chi', c.guard * 0.01)
+    bar('essence', c.essence * 0.01)
+    $('hpText').textContent = Math.ceil(c.hp) + ' / ' + c.maxHP
+    $('meters').textContent = 'SHA-CHI ' + Math.floor(c.guard) + '   /   ESSENCE ' + Math.floor(c.essence)
+    $('north').hidden = !!f
+    $('place').textContent = g.area
+    $('distance').textContent = Math.round(dist(h.pos, j.goal)) + ' m'
+    $('needle').style.transform = 'rotate(' + -delta(angle(h.pos, j.goal) - g.yaw) + 'rad)'
+    $('tracker').innerHTML =
+      `<small>${g.trial ? 'TRIAL　' + g.trialCount : 'SEALS　' + num(d.chapter) + ' / 10'}</small>${g.trial ? 'Survive' : j.objective}<em>${kn('journal')}　Journal　　 ${kn('map')}　Map　　 ${kn('arsenal')}　Arsenal</em>`
+    $('foe').hidden = !f
+    $('focus').hidden = !c.lock
+    if (f) {
+      $('enemyName').textContent = f.rec.name
+      bar('ehp', f.hp / f.hpMax)
+      bar('eguard', f.guard / f.maxGuard)
+      const warn = f.state === 'tell',
+        msg = { n: 'CUT　 /　 Guard', b: 'BRUTAL　 /　 Deflect', r: 'KILLER　 /　 Dodge' }
+      $('attack').textContent =
+        f.state === 'broken' ? 'GUARD BROKEN　 /　 Middle click' : warn ? msg[f.attack] : ''
+      $('attack').style.color =
+        warn && f.attack === 'r' ? '#ff7162' : warn && f.attack === 'b' ? '#62cfff' : '#ffdda1'
+      if (c.lock) {
+        const p = c.lock.pos
+          .clone()
+          .add(V(0, 1.32, 0))
+          .project(g.cam)
+        $('focus').style.left = (p.x * 0.5 + 0.5) * 100 + '%'
+        $('focus').style.top = (0.5 - p.y * 0.5) * 100 + '%'
+        $('focus').hidden = p.z > 1
+      }
+    }
+    $('weaponName').innerHTML =
+      '<small>TIER ' +
+      (1 + d.levels[d.weapon]) +
+      '　 /　 ' +
+      (c.infusion > 0 ? 'THUNDERFIRE' : c.weapon.style) +
+      '</small>' +
+      c.weapon.name
+    $('slots').innerHTML = weapons
+      .map(
+        (_, i) =>
+          '<span class="' +
+          (d.weapon === i ? 'on' : '') +
+          '">' +
+          kn(['katana', 'twins', 'odachi', 'spear'][i]) +
+          '</span>',
+      )
+      .join('')
+    $('arts').innerHTML = arts
+      .map(
+        ({ name, action }, i) =>
+          `<span class="${c.cd[i] > 0 ? 'off' : ''}"><kbd>${c.cd[i] > 0 ? Math.ceil(c.cd[i]) : kn(action)}</kbd>${name}</span>`,
+      )
+      .join('')
+    $('toast').textContent = performance.now() < g.noteEnd ? g.message : ''
+    $('prompt').textContent = g.trial
+      ? ''
+      : c.engaged
+        ? c.streak >= 2
+          ? c.streak + '　HIT CHAIN'
+          : ''
+        : g.near
+          ? kn('interact') + '　' + g.near.label
+          : kn('wind') + (g.course.length ? '　Stop Windstep' : '　Windstep')
+    $('damage').style.opacity = h.flash * 0.54
+  }
+}

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The Debt of Rain • Orun</title>
+    <link rel="icon" type="image/svg+xml" href="emblem.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js" } }
+    </script>
+  </head>
+  <body>
+    <canvas id="world" aria-label="Orun province"></canvas>
+    <div id="hud" hidden>
+      <section class="vitals">
+        <div class="eyebrow"><span class="crest">雨</span> KESARA <small id="hpText"></small></div>
+        <div class="bar"><b id="hp"></b></div>
+        <div class="bar thin"><b id="chi"></b></div>
+        <div class="bar thin"><b id="essence"></b></div>
+        <div id="meters"></div>
+      </section>
+      <div id="north">
+        <span id="needle">▲</span>
+        <div id="place"></div>
+        <div id="distance"></div>
+      </div>
+      <section id="tracker"></section>
+      <div id="foe" hidden>
+        <div id="enemyName"></div>
+        <div class="bar"><b id="ehp"></b></div>
+        <div class="bar thin"><b id="eguard"></b></div>
+        <div id="attack"></div>
+      </div>
+      <div id="focus" hidden></div>
+      <section id="loadout">
+        <div id="weaponName"></div>
+        <div id="slots"></div>
+      </section>
+      <div id="toast"></div>
+      <div id="prompt"></div>
+      <div id="arts"></div>
+      <div id="damage"></div>
+    </div>
+    <div id="fps"></div>
+    <main id="menu">
+      <div class="ink"></div>
+      <div class="fireflies"></div>
+      <article id="content"></article>
+    </main>
+    <section id="boot">
+      <div class="brand">O R U N　 /　 T H E　 T E N　 S E A L S</div>
+      <h1>The Debt of Rain</h1>
+      <progress max="1" value="0"></progress>
+      <p id="status">Preparing the mountain road</p>
+    </section>
+    <script type="module" src="./game/main.js"></script>
+  </body>
+</html>

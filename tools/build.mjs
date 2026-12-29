@@ -1,0 +1,99 @@
+// The source tree is directly deployable. Validate runtime dependencies without a bundler.
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { join, resolve, dirname, relative, sep } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+const root = fileURLToPath(new URL('../public/', import.meta.url))
+const assets = join(root, 'assets')
+const load = (p) => readFileSync(p, 'utf8')
+const json = (p) => JSON.parse(load(p))
+const checked = new Set()
+function verify(file, base = root) {
+  if (/^data:/i.test(file)) return
+  if (/^https:\/\//.test(file)) {
+    console.warn('Remote extension will be checked at runtime', file)
+    return
+  }
+  const p = resolve(base, decodeURIComponent(file))
+  if (checked.has(p)) return p
+  const local = relative(root, p)
+  assert.ok(!local.startsWith('..') && existsSync(p) && statSync(p).size > 0, 'Missing file ' + local)
+  let dir = root
+  for (const piece of local.split(sep)) {
+    assert.ok(readdirSync(dir).includes(piece), 'Check filename case ' + local)
+    dir = join(dir, piece)
+  }
+  checked.add(p)
+  if (p.endsWith('.js')) {
+    execFileSync(process.execPath, ['--check', p])
+    const src = load(p)
+    for (const [, path] of src.matchAll(/\bfrom\s*["'](three|\.{1,2}\/[^"']+\.js)["']/g)) {
+      verify(path === 'three' ? 'vendor/three.module.min.js' : path, path === 'three' ? root : dirname(p))
+    }
+    if (local.startsWith('game')) assert.doesNotMatch(src, /BoxGeometry|BoxBufferGeometry|TODO|FIXME/)
+  }
+  if (p.endsWith('.glb') || p.endsWith('.gltf')) {
+    let g
+    if (p.endsWith('.gltf')) g = json(p)
+    else {
+      const data = readFileSync(p)
+      assert.equal(data.toString('ascii', 0, 4), 'glTF')
+      assert.equal(data.readUInt32LE(4), 2)
+      assert.equal(data.readUInt32LE(8), data.length)
+      g = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
+    }
+    for (const entry of [...(g.buffers || []), ...(g.images || [])])
+      if (entry.uri) verify(entry.uri, dirname(p))
+    if (p === join(assets, 'models', 'Kesara.glb')) {
+      assert.equal(g.animations.length, 29)
+      assert.ok(g.nodes.find((n) => n.name === 'hand_r'))
+    }
+  }
+  return p
+}
+const html = load(verify('index.html'))
+for (const [, ref] of html.matchAll(/(?:src|href)="([^"]+)"/g)) verify(ref)
+for (const [, ref] of load(verify('style.css')).matchAll(/url\(["']?([^'")]+)/g)) verify(ref)
+const m = json(verify('manifest.json', assets))
+verify(m.sky, assets)
+for (const file of [
+  'audio/storm.ogg',
+  'audio/tide.ogg',
+  'world/legend.json',
+  'world/orun.dat',
+  'world/routes.json',
+  'notices/credits.txt',
+  'notices/three.txt',
+])
+  verify(file, assets)
+for (const item of Object.values(m.surfaces))
+  for (const ref of Object.values(item)) if (ref) verify(ref, assets)
+for (const item of Object.values({ ...m.props, ...m.characters, ...m.motions })) verify(item.file, assets)
+for (const name of ['Kesara', 'Nila', 'Vey', 'Sova', 'Thorn', 'Storm', 'Rahu', 'Tavi']) {
+  assert.ok(m.characters[name], name)
+  verify('models/' + name + '.glb', assets)
+}
+for (const item of m.placements)
+  assert.ok(m.props[item.prop] && Number.isFinite(item.x) && Number.isFinite(item.z))
+const r = json(join(assets, 'world', 'routes.json'))
+for (const [key, n] of Object.entries({ foes: 60, shrines: 30, relics: 20, sites: 100, contacts: 10 }))
+  assert.equal(r[key].length, n)
+assert.equal(statSync(join(assets, 'world', 'orun.dat')).size, 2501 * 2501 * 3)
+for (const f of readdirSync(join(root, 'game'))) verify('game/' + f)
+const tree = readdirSync(root, { recursive: true })
+  .map((f) => join(root, f))
+  .filter((f) => statSync(f).isFile())
+const sizes = tree.map((f) => statSync(f).size)
+const largest = tree[sizes.indexOf(Math.max(...sizes))]
+console.log(checked.size + ' local dependencies verified. Static build ready in public.')
+console.log(
+  tree.length +
+    ' files, ' +
+    (sizes.reduce((a, b) => a + b) / 1048576).toFixed(1) +
+    ' MiB total. Largest file is ' +
+    relative(root, largest) +
+    ' at ' +
+    (statSync(largest).size / 1048576).toFixed(1) +
+    ' MiB.',
+)

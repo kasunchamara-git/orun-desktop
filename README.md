@@ -1,0 +1,119 @@
+# Orun · The Debt of Rain
+
+**Desktop Web 0.5** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
+
+![Loom Village](Preview/Loom-Village.jpg)
+
+The bells brought rain to Orun for the first time in seven years. The village potter has forgotten how to make a cup. Your sister Ila has woven the lost skills into cloth. Travel north as Kesara, release the ten seals and choose what to give up to open the Crown Sluice.
+
+## Run on Windows
+
+1. Use **Extract All** on the ZIP. In Antigravity choose **File → Open Folder**. Select the inner **OrunDesktop** folder that contains this README, package.json and PlayWeb.cmd.
+2. Under **Terminal → New Terminal**, use the profile menu to choose **Command Prompt**. Use Node.js 24 or newer. Check the version in the folder you opened.
+
+```bat
+node --version
+npm --version
+```
+
+If Node is missing, install the LTS release from [Node.js](https://nodejs.org/) or run this command. Close and reopen Antigravity after installation.
+
+```bat
+winget install --id OpenJS.NodeJS.LTS -e
+```
+
+3. Start directly in Command Prompt.
+
+```bat
+npm run build
+npm start
+```
+
+4. Open [http://127.0.0.1:5173/](http://127.0.0.1:5173/) in desktop Chrome or Edge with graphics acceleration enabled. Wait for the mountain road to load. Click **Begin the journey**, choose an oath, then **Take the road**. Keep the terminal running. **Ctrl+C** stops the server.
+
+You can also double-click **PlayWeb.cmd** after installing Node. This starts the same server and opens the browser. No package installation, account, editor extensions or separate model downloads are needed to play. Local files use HTTP, so opening index.html directly will fail.
+
+If port 5173 is busy, use a different port and open the printed address.
+
+```bat
+npm start -- 5174
+```
+
+## Your first fight
+
+The glowing chest on the right, just beyond Tavi, contains enough Blackstone Shards and Sha-Chi Amber for the first upgrade. Stand beside it and press **G**. Press **I**, choose **Temper** under your weapon, then **Resume**. Press **T** to follow the road. Windstep stops as the first assassin engages. If your pointer stays visible after resuming, click the scene once.
+
+Watch the shrinking ring and the instruction above the enemy. A gold attack can be guarded. On blue, tap right click just before contact. On red, dodge at the last instant. Both perfect responses carry you behind your opponent and briefly slow them. A regular dodge also gives a short invulnerable interval. A perfect normal deflect hurts posture. When the enemy's gold bar empties, get close and middle-click before the guard recovers.
+
+![The Storm Eater](Preview/Storm-Eater.jpg)
+
+## Controls
+
+| Action | Default |
+| --- | --- |
+| Move and look | W A S D, mouse |
+| Swift chain | Left click or J, up to four attacks |
+| Deflect and guard | Right click or K. Tap to deflect, hold to guard |
+| Breaker chain | Shift + right click, B, or right click after a landed cut |
+| Surge or finisher | Middle click or L |
+| Weapon | Wheel, 1–4 or bracket keys |
+| Dodge | Space with a direction, or left Shift and movement. Space alone backsteps |
+| Lock and release | F |
+| Change target | Tab or a horizontal mouse flick when locked among several targets |
+| Crimson Crescent | Q, five-second cooldown |
+| Shadow Strike | E, eight-second cooldown, requires a visible nearby target |
+| Thunderfire infusion | R, seven seconds of added damage, thirteen-second cooldown |
+| Talk, open chest or rest | G |
+| Road travel | T, tap again or steer to cancel |
+| Journal, map or Arsenal | N, M or I |
+| Pause and settings | Esc. Escape also releases browser capture |
+
+Left clicks build Essence without spending Sha-Chi. Guard drains Sha-Chi. Each breaker costs 14. Switching replenishes 22 with a short recovery interval. A surge costs 55 Essence. A finisher takes priority and is free. The standard timing window is 150 ms. Master uses 92 ms and Forgiving uses 210 ms. Change timing under **Combat & Camera**. The selected story difficulty is separate.
+
+| Weapon | Strength | Surge |
+| --- | --- | --- |
+| 1 · Sanguine Katana | Precision counters | Blood moon restores vitality |
+| 2 · Twin Shadow Blades | Paired contacts, rapid Essence gain | Five shadows lands successive strikes |
+| 3 · Moon Odachi | Wide, heavy posture damage | Mountain cleaver sweeps a wide area |
+| 4 · Spirit Spear | Reach, spinning fourth strike and breaker | Dragon wheel controls a crowd |
+
+## The province
+
+The 10 × 10 km map has 100 named places, 20 connected roads, 10 river crossings, 50 local patrols, 10 ordered story encounters, 30 shrine checkpoints and 20 lost memories. Each of the ten main areas also has a monster hunt, an ambush shrine and three chests. Approach a red shrine to trigger its side fight. The Journal tracks hunts and ambushes. Seek the floating gold marks for treasure and memories.
+
+- Click a location on the map to pin it. Use **Clear pin** to return to the story target. Travel to a lit shrine outside combat by selecting its jade marker and **Travel to shrine**. Windstep follows the roads. Steer manually around obstacles on the last stretch to a remote pin.
+- Approach a new shrine after clearing nearby enemies to set your checkpoint. You can rest again with G. A gold memory adds three maximum vitality. Discover field notes by visiting sites, then hover on the map.
+- The Arsenal spends shards, amber and seals on four tiers per weapon. Check the displayed cost before tempering. The fourth and eighth seals award a choice of permanent gifts for that journey.
+- Two endings, free roam and an endless trial are available at the end of the road. Starting a new journey replaces your campaign progress. Endings and the record remain.
+- Progress, options and bindings are kept under the browser's local storage keys beginning with orun5/. Continue starts from a shrine. Use the same browser profile, host and port. Clearing site data may erase progress. The earlier Godot save format is separate.
+
+## What is included
+
+- **public** is the entire deployable game. Everything is served from the same origin in the supplied build.
+- **Preview** contains two direct renders of the game world without the HUD. **Story** contains the atlas and expanded narrative. **References** contains 36 individual character views from the design process.
+- [ASSETS.md](ASSETS.md) explains model overrides, clip mapping, texture channels and optional generators. [PUBLISH.md](PUBLISH.md) covers GitHub, Cloudflare Pages and Vercel. The [credits](public/assets/notices/credits.txt) identify the source assets.
+- **tools** and **checks** contain the server, dependency validation and automated tests. **Workshop** contains optional offline model and terrain source tools.
+
+## Performance and scope
+
+The campaign uses a streamed terrain grid, repeated modular buildings and props, a limited light pool and a stylized set of eight rigged characters. The concept art is more realistic than the in-game meshes. Story scenes use text and choice cards. Wet highlights use the environment map and local lighting. The game has no online account service. It runs in a desktop WebGL2 browser.
+
+Start with Medium. On integrated graphics, try Low, turn shadows off, and reduce render scale and rain if necessary. Check **Graphics → FPS & frame time** in your own browser. The asset set is roughly 95 MiB before HTTP compression. The first visit can take time on a slower link. The 3 × 3 terrain window streams as you travel. Meshes and material textures are fetched during startup.
+
+## Run checks
+
+```bat
+npm run build
+npm test
+```
+
+The first command checks file paths, case, module syntax, GLB headers, glTF dependencies, fonts, sounds, world counts and runtime data. The second exercises the road and collision systems over the main route without enemies. The static build is already in public.
+
+The optional browser test needs installed desktop Chrome and Playwright Core. Use a recent Node release. Only this developer test needs a package download.
+
+```bat
+npm install --no-save --package-lock=false playwright-core
+npm run test:browser
+```
+
+The browser harness uses a fresh Chromium profile, a loopback server and controlled simulation time. It exercises input, damage, parries, Ghost-Step, spells, menus, upgrades, mission rewards, saves, story transitions, the ending and the trial. It also checks a WebGL draw and listens for HTTP and browser errors. It advances story fights with scripted damage. A balance playthrough or a target hardware benchmark requires a separate play session.

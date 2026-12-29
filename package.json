@@ -1,0 +1,16 @@
+{
+  "name": "orun-the-debt-of-rain",
+  "private": true,
+  "type": "module",
+  "version": "0.5.0",
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "dev": "node tools/serve.mjs",
+    "build": "node tools/build.mjs",
+    "test": "node checks/route.mjs",
+    "test:browser": "node checks/browser.mjs"
+  }
+}

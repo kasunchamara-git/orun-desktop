@@ -1,0 +1,267 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v1.6.16",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "horse_statue_01"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "horse_statue_01",
+   "normalTexture": {
+    "index": 0
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 1
+    },
+    "metallicFactor": 0,
+    "metallicRoughnessTexture": {
+     "index": 2
+    }
+   }
+  },
+  {
+   "doubleSided": true,
+   "name": "horse_statue_01_base",
+   "normalTexture": {
+    "index": 3
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 4
+    },
+    "metallicFactor": 0,
+    "metallicRoughnessTexture": {
+     "index": 5
+    }
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "Plane",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 1,
+      "NORMAL": 2,
+      "TEXCOORD_0": 3
+     },
+     "indices": 0,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7
+     },
+     "indices": 4,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "sampler": 0,
+   "source": 0
+  },
+  {
+   "sampler": 0,
+   "source": 1
+  },
+  {
+   "sampler": 0,
+   "source": 2
+  },
+  {
+   "sampler": 0,
+   "source": 0
+  },
+  {
+   "sampler": 0,
+   "source": 1
+  },
+  {
+   "sampler": 0,
+   "source": 2
+  }
+ ],
+ "images": [
+  {
+   "mimeType": "image/jpeg",
+   "name": "horse_statue_01_nor_gl",
+   "uri": "textures/horse_statue_01_nor_gl_1k.jpg"
+  },
+  {
+   "mimeType": "image/jpeg",
+   "name": "horse_statue_01_diff",
+   "uri": "textures/horse_statue_01_diff_1k.jpg"
+  },
+  {
+   "mimeType": "image/jpeg",
+   "name": "horse_statue_01_arm",
+   "uri": "textures/horse_statue_01_arm_1k.jpg"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5123,
+   "count": 10200,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2211,
+   "type": "VEC3",
+   "min": [
+    -0.08515907824039459,
+    0.01107911765575409,
+    -0.05248892307281494
+   ],
+   "max": [
+    0.07751791924238205,
+    0.21999721229076385,
+    0.05315074324607849
+   ]
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 2211,
+   "type": "VEC3",
+   "min": [
+    -0.9984642863273621,
+    -0.9972086548805237,
+    -0.999936580657959
+   ],
+   "max": [
+    0.99296635389328,
+    0.9999921321868896,
+    0.9992702007293701
+   ]
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 2211,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 1440,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 337,
+   "type": "VEC3",
+   "min": [
+    -0.059524279087781906,
+    1.830275505199097e-05,
+    -0.05391017720103264
+   ],
+   "max": [
+    0.05958269536495209,
+    0.011499738320708275,
+    0.053880687803030014
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 337,
+   "type": "VEC3",
+   "min": [
+    -1.0,
+    -1.0,
+    -1.0
+   ],
+   "max": [
+    1.0,
+    0.895477831363678,
+    1.0
+   ]
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 337,
+   "type": "VEC2"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 20400
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 20400,
+   "byteLength": 26532
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 46932,
+   "byteLength": 26532
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 73464,
+   "byteLength": 17688
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 91152,
+   "byteLength": 2880
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 94032,
+   "byteLength": 4044
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 98076,
+   "byteLength": 4044
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 102120,
+   "byteLength": 2696
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 104816,
+   "uri": "horse_statue_01.bin"
+  }
+ ]
+}

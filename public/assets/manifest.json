@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "sky": "surfaces/qwantani_dusk_2_puresky.hdr",
+  "surfaces": {
+    "paving": {
+      "albedo": "surfaces/mossy_cobblestone_Diffuse.jpg",
+      "normal": "surfaces/mossy_cobblestone_nor_gl.jpg"
+    },
+    "stone": {
+      "albedo": "surfaces/mossy_stone_wall_Diffuse.jpg",
+      "normal": "surfaces/mossy_stone_wall_nor_gl.jpg"
+    },
+    "mud": {
+      "albedo": "surfaces/forest_ground_04_Diffuse.jpg",
+      "normal": "surfaces/forest_ground_04_nor_gl.jpg"
+    },
+    "wood": {
+      "albedo": "surfaces/medieval_wood.jpg"
+    },
+    "leather": {
+      "albedo": "surfaces/brown_leather.jpg"
+    },
+    "cliff": {
+      "albedo": "surfaces/aerial_rocks_02_Diffuse.jpg",
+      "normal": "surfaces/aerial_rocks_02_nor_gl.jpg"
+    }
+  },
+  "props": {
+    "tree": {
+      "file": "models/tree_small_02/tree_small_02.gltf",
+      "scale": 1
+    },
+    "pine": {
+      "file": "models/island_tree_01/island_tree_01.gltf",
+      "scale": 1
+    },
+    "cliff": {
+      "file": "models/rock_face_01/rock_face_01.gltf",
+      "scale": 1
+    },
+    "shrub": {
+      "file": "models/shrub_03/shrub_03.gltf",
+      "scale": 1
+    },
+    "fern": {
+      "file": "models/fern_02/fern_02.gltf",
+      "scale": 1
+    },
+    "boulder": {
+      "file": "models/rock_07/rock_07.gltf",
+      "scale": 1
+    },
+    "burner": {
+      "file": "models/stone_fire_pit/stone_fire_pit.gltf",
+      "scale": 1
+    },
+    "idol": {
+      "file": "models/horse_statue_01/horse_statue_01.gltf",
+      "scale": 1
+    },
+    "log": {
+      "file": "models/dead_tree_trunk/dead_tree_trunk.gltf",
+      "scale": 1
+    }
+  },
+  "characters": {
+    "Kesara": {
+      "file": "models/Kesara.glb",
+      "profile": "orun"
+    },
+    "Vey": {
+      "file": "models/Vey.glb",
+      "profile": "orun"
+    },
+    "Sova": {
+      "file": "models/Sova.glb",
+      "profile": "orun"
+    },
+    "Rahu": {
+      "file": "models/Rahu.glb",
+      "profile": "orun"
+    },
+    "Nila": {
+      "file": "models/Nila.glb",
+      "profile": "orun"
+    },
+    "Thorn": {
+      "file": "models/Thorn.glb",
+      "profile": "orun"
+    },
+    "Tavi": {
+      "file": "models/Tavi.glb",
+      "profile": "orun"
+    },
+    "Storm": {
+      "file": "models/Storm.glb",
+      "profile": "orun"
+    }
+  },
+  "placements": [],
+  "motions": {}
+}
