@@ -378,6 +378,14 @@ export async function test(page) {
       entry.file === 'custom/Vey.glb' && entry.grip.handl.rotation[0] === 1.2 && rigUI.actor.bones.handr,
       'calibrator import and export',
     )
+    for (const id of ['Dara', 'Widow', 'Irav']) {
+      document.querySelector('#role').value = id
+      rigUI.sync()
+      assert(
+        JSON.parse('{' + document.querySelector('#snippet').value + '}')[id]?.file === 'custom/Vey.glb',
+        id + ' independent role',
+      )
+    }
     rigUI.draw(0.02)
     g.open('Controls')
     ui.activate('bind:eye')

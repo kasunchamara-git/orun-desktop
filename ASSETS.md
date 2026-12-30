@@ -25,7 +25,7 @@ Create **public/assets/custom**. Export a skinned GLB with the feet at the origi
 
 Use radians for rotations. The hand offsets above suit the supplied skeleton. Adjust for your wrist origins, units and axes. The positive local Z axis of a weapon runs along its blade. If a source uses centimetres on the hand bones, compensate with grip scale. Leave the profile **orun** exclusively on the built-in models. Their vertex colors store material indices.
 
-Supported slots are Kesara, Vey, Sova, Nila, Tavi, Rahu, Thorn and Storm. The loader accepts humanoid bone names such as hand_r, pelvis, upperarm_r and common Mixamo equivalents such as mixamorigRightHand, mixamorigHips and mixamorigRightArm. It maps rotation tracks relative to the source and destination bind frames. It skips root motion for retargeted clips. A failed custom download, an unskinned replacement or a missing right hand falls back to the original body. An unusual rest pose, weapon axis or proprietary hierarchy may require editing in Blender. Check wrist rotation, knee clearance, foot sliding and the first strike before replacing the whole cast.
+Core slots are Kesara, Vey, Sova, Nila, Tavi, Rahu, Thorn and Storm. Optional independent boss slots are Dara, Widow and Irav. Choose Wardrobe in the pause menu to calibrate and export a replacement. The loader accepts humanoid bone names such as hand_r, pelvis, upperarm_r and common Mixamo equivalents such as mixamorigRightHand, mixamorigHips and mixamorigRightArm. It maps rotation tracks relative to the source and destination bind frames. It skips root motion for retargeted clips. A failed custom download, an unskinned replacement or a missing right hand falls back to the original body. An unusual rest pose, weapon axis or proprietary hierarchy may require editing in Blender. Check wrist rotation, knee clearance, foot sliding and the first strike before replacing the whole cast.
 
 ## Replace a move
 
@@ -41,7 +41,7 @@ For a model-specific clip, use the **clips** field on the fighter instead. Key s
 
 ## Place a prop
 
-Use unpacked glTF with its PNG/JPEG textures and binary sidecars, or preferably a single GLB. Use static meshes and bake transforms. Export without Draco, meshopt compression or KTX2. The small runtime contains no extra decoders. For a stone lion, add a member inside **props** after copying your model into the custom directory.
+Use unpacked glTF with its PNG/JPEG textures and binary sidecars, or preferably a single GLB. Use static meshes and bake transforms. Draco, Meshopt and Basis KTX2 decoders are bundled. For large regional content use the [pack guide](PACKS.md). For a stone lion, add a member inside **props** after copying your model into the custom directory.
 
 ```json
 "lion": { "file": "custom/lion.glb", "scale": 1 }

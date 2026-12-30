@@ -4,6 +4,7 @@ import { HDRLoader } from '../vendor/loaders/HDRLoader.js'
 import { rng, clamp, lerp } from './core.js'
 const url = (p) => new URL(p, new URL('assets/', document.baseURI)).href
 export const issues = []
+export const bossRoles = { Dara: 'Vey', Widow: 'Thorn', Irav: 'Rahu' }
 async function get(path, format = 'arrayBuffer') {
   const address = url(path)
   const r = await fetch(address, {
@@ -199,10 +200,14 @@ export async function loadAssets(progress) {
     'leather',
   ]))
     queue(async () => (assets.maps[key] = await surface(key, manifest.surfaces[key] || {})))
-  for (const [key, info] of Object.entries(manifest.characters))
+  for (const [key, info] of Object.entries({
+    ...manifest.characters,
+    ...Object.fromEntries(Object.keys(bossRoles).map((k) => [k, manifest.characters[k] || {}])),
+  }).sort(([k], [l]) => Number(!!bossRoles[k]) - Number(!!bossRoles[l])))
     queue(async () => {
-      const fallback = 'models/' + key + '.glb'
-      const original = await model(fallback)
+      const role = bossRoles[key]
+      const fallback = 'models/' + (role || key) + '.glb'
+      const original = role ? assets.rigs[role].base : await model(fallback)
       const custom = info.file !== fallback ? await optional(info.file, model) : null
       let hand = false
       custom?.scene.traverse((o) => {

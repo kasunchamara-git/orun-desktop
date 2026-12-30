@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { V, add, glow, detach } from './core.js'
+import { bossRoles } from './assets.js'
 import { weaponMesh } from './weapon.js'
 import { hoop } from './geometry.js'
 const clampTime = (time, duration) => Math.max(0, Math.min(time, duration * 0.62))
@@ -196,7 +197,7 @@ export class Actor {
     scene.add(this.node)
     this.pos = this.node.position
     this.pos.copy(pos)
-    const rig = asset.rigs[id] || asset.rigs.Vey
+    const rig = asset.rigs[id] || asset.rigs[bossRoles[id]] || asset.rigs.Vey
     this.asset = asset
     this.rig = rig
     this.version = asset.revision
@@ -206,10 +207,12 @@ export class Actor {
     this.body.scale.multiplyScalar((rig.info.scale || 1) * scale)
     this.body.position.y = rig.info.lift || 0
     this.node.add(this.body)
+    const paletteKey =
+      Object.keys(asset.rigs).find((k) => asset.rigs[k].base === rig.base && palette[k]) || 'Vey'
     this.mats = []
     this.body.traverse((o) => {
       if (!o.isMesh) return
-      if (rig.info.profile === 'orun') robe(o, id, asset)
+      if (rig.info.profile === 'orun') robe(o, paletteKey, asset)
       else o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone()
       o.frustumCulled = false
       o.castShadow = true

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { decoder } from './assets.js'
+import { decoder, bossRoles } from './assets.js'
 import { Actor, bones } from './actors.js'
 import { V } from './core.js'
 import { release } from './streaming.js'
@@ -41,7 +41,8 @@ export class Calibrator {
     const key = new T.DirectionalLight(0xffe1c5, 2.4)
     key.position.set(2, 4, 2)
     this.scene.add(new T.HemisphereLight(0xc7edff, 0xd8bb9c, 1.9), key)
-    for (const k of Object.keys(g.assets.manifest.characters)) $('role').add(new Option(k, k))
+    for (const k of Object.keys({ ...g.assets.manifest.characters, ...bossRoles }))
+      $('role').add(new Option(k, k))
     $('role').value = 'Kesara'
     fetch('assets/custom/manifest.json')
       .then((r) => r.json())
@@ -138,10 +139,14 @@ export class Calibrator {
   }
   sync() {
     const { actor: a, info, $ } = this
-    a.body.scale.setScalar(info.scale)
+    a.body.scale.copy(a.rig.source.scene.scale).multiplyScalar(info.scale)
     a.body.rotation.y = info.yaw
     a.body.position.y = info.lift
     a.equip($('blade').selectedIndex)
+    if (!this.model) {
+      $('snippet').value = 'Load a custom rig to export its entry.'
+      return
+    }
     $('snippet').value = JSON.stringify({ [$('role').value]: info }, null, 2)
       .slice(1, -1)
       .trim()

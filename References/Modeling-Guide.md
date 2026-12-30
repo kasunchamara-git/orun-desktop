@@ -47,4 +47,4 @@ Each folder contains four separate PNGs. Left and Right describe screen directio
 | [Glass Widow](Glass-Widow) | 1.84 m before crown | Give both braids their own chains of bones. Separate the glass crown and collar from the split coat. Use an opaque material for the main fabric. |
 | [Irav](Irav) | 1.91 m | Separate the bronze neck ring, blindfold and waist bells. Preserve clearance for an overhead strike. |
 
-Use a self-contained GLB with a skinned humanoid, right and left hand bones and embedded textures. Preview both weapon grips in Wardrobe. The three bosses currently share the existing fallback rigs. Replacing a shared rig also changes the other characters that use it.
+Use a self-contained GLB with a skinned humanoid, right and left hand bones and embedded textures. Preview both weapon grips in Wardrobe. Choose **Dara**, **Widow** or **Irav** in Wardrobe. Add the exported entry to the characters object in the core manifest. These optional roles use the Vey, Thorn and Rahu base meshes respectively until you supply a custom GLB. You can replace any one of the three independently.
