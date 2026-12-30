@@ -36,3 +36,15 @@ Leave the bundled models in place. Their vertex colors encode the material table
 For the current skeleton, inspect public/assets/models/Kesara.glb. Keep the bind pose and joint hierarchy if transferring skin weights. Use four normalized bone weights per vertex. Check a deep knee bend, overhead cut, block, roll and the hand grip. Keep tassels and hair clear of shoulder joints. For Mixamo rigs, tune grip offsets to the actual hand axes.
 
 The gameplay modules in public/game handle clip blending and bones in actors.js, blade meshes in weapon.js, trail sampling in effects.js and hit windows in combat.js. Align the blade at each impact and check both hands on the twin style. Ila appears in the story and concept art. The eight current in-game bodies consist of Kesara and seven supporting or enemy rigs.
+
+## Three new boss reference sets · 0.6
+
+Each folder contains four separate PNGs. Left and Right describe screen direction. These are costume references for future models. Use the front image as the authority when details differ between views.
+
+| Folder | Suggested height | Rigging notes |
+| --- | --- | --- |
+| [Marshal Dara](Marshal-Dara) | 1.96 m | Keep the bronze chain on the right shoulder. Give the skirt panels and articulated pauldrons clearance for a two-handed anchor pull. |
+| [Glass Widow](Glass-Widow) | 1.84 m before crown | Give both braids their own chains of bones. Separate the glass crown and collar from the split coat. Use an opaque material for the main fabric. |
+| [Irav](Irav) | 1.91 m | Separate the bronze neck ring, blindfold and waist bells. Preserve clearance for an overhead strike. |
+
+Use a self-contained GLB with a skinned humanoid, right and left hand bones and embedded textures. Preview both weapon grips in Wardrobe. The three bosses currently share the existing fallback rigs. Replacing a shared rig also changes the other characters that use it.

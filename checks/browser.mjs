@@ -36,10 +36,61 @@ try {
   await p.goto('http://127.0.0.1:' + server.address().port + '/')
   const passed = await test(p)
   console.log(passed.length + ' checks passed', passed.join(', '))
+  // Serve actual binary assets through a temporary catalog without editing any installed pack.
+  await p.route('**/assets/packs/loom/manifest.json', (route) =>
+    route.fulfill({
+      json: {
+        entries: [
+          { kind: 'surface', slot: 'wood', maps: { map: 'wood.jpg' }, mib: 24 },
+          { kind: 'motion', slot: 'Sword_Regular_A', clip: 'Sword_Regular_B', file: 'blade.glb', mib: 24 },
+          { kind: 'audio', slot: 'phase2', file: 'extra.ogg' },
+        ],
+      },
+    }),
+  )
+  await p.route('**/assets/packs/loom/extra.ogg', (route) =>
+    route.fulfill({ path: 'public/assets/audio/tide.ogg' }),
+  )
+  await p.route('**/assets/packs/loom/wood.jpg', (route) =>
+    route.fulfill({ path: 'public/assets/surfaces/medieval_wood.jpg' }),
+  )
+  await p.route('**/assets/packs/loom/blade.glb', (route) =>
+    route.fulfill({ path: 'public/assets/models/Kesara.glb' }),
+  )
+  await p.evaluate(async () => {
+    const g = await (await import('./game/main.js')).ready
+    const s = g.streamer
+    const update = () => s.update(g.hero.pos, 1024)
+    update()
+    for (let i = 0; i < 500 && s.live.size < 3; i++) {
+      await new Promise((ok) => setTimeout(ok, 30))
+      update()
+    }
+    if (
+      s.live.size !== 3 ||
+      !g.sound.regional.phase2 ||
+      g.assets.regional?.Sword_Regular_A?.clip.name !== 'Sword_Regular_B'
+    )
+      throw Error('Pack failed to activate')
+    let disposed = false
+    const map = g.world.m.timber.map
+    if (map === g.assets.maps.wood[0] || map.image.width > 1024) throw Error('Texture replacement failed')
+    map.addEventListener('dispose', () => (disposed = true))
+    s.update(g.pr.point(0, -4000), 1024)
+    if (
+      !disposed ||
+      s.live.size ||
+      g.sound.regional.phase2 ||
+      g.world.m.timber.map !== g.assets.maps.wood[0]
+    )
+      throw Error('Pack not released')
+    console.log('Streamed real assets and released the regional map')
+  })
   await p.evaluate(async () => {
     const g = await (await import('./game/main.js')).ready
     g.cfg.scale = 54
     g.apply()
+    g.sound.unlock()
     g.combat.request('infuse')
     g.combat.request('eye')
     g.frame(0.04)
