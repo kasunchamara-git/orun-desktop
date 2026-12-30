@@ -7,3 +7,9 @@ node_modules/
 
 Workshop/built/
 Workshop/deps/*.so
+
+# Local scan banks and user imports stay out of public commits by default
+public/assets/packs/*/*
+!public/assets/packs/*/manifest.json
+public/assets/custom/*
+!public/assets/custom/manifest.json

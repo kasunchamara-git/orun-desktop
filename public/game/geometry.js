@@ -157,7 +157,13 @@ export class Batch {
     this.records = new Map()
   }
   item(geo, mat, x, y, z, w = 1, h = 1, d = 1, ry = 0, rx = 0, rz = 0, lit = false, local = null) {
-    const key = geo.uuid + mat.uuid + lit
+    const key =
+      geo.uuid +
+      []
+        .concat(mat)
+        .map((m) => m.uuid)
+        .join('/') +
+      lit
     let record = this.records.get(key)
     if (!record) this.records.set(key, (record = { geo, mat, lit, matrices: [] }))
     tmp.position.set(x, y, z)

@@ -2,7 +2,7 @@
   "name": "orun-the-debt-of-rain",
   "private": true,
   "type": "module",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "engines": {
     "node": ">=22.15.0"
   },
@@ -11,6 +11,8 @@
     "dev": "node tools/serve.mjs",
     "build": "node tools/build.mjs",
     "test": "node checks/route.mjs",
-    "test:browser": "node checks/browser.mjs"
+    "test:browser": "node checks/browser.mjs",
+    "desktop": "electron desktop/main.cjs",
+    "audit:packs": "node tools/pack-audit.mjs"
   }
 }

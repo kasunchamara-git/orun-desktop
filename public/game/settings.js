@@ -18,15 +18,27 @@ export const defaultKeys = {
   spear: 'Digit4',
   previous: 'BracketLeft',
   next: 'BracketRight',
-  crescent: 'KeyQ',
-  shadow: 'KeyE',
-  infuse: 'KeyR',
+  crescent: 'KeyU',
+  shadow: 'KeyH',
+  infuse: 'KeyY',
   interact: 'KeyG',
   journal: 'KeyN',
   arsenal: 'KeyI',
   map: 'KeyM',
   wind: 'KeyT',
   pause: 'Escape',
+  edgeA: 'KeyQ',
+  edgeB: 'KeyE',
+  cycleEdge: 'KeyR',
+  eye: 'KeyV',
+  crouch: 'KeyC',
+  dew: 'KeyZ',
+  lotus: 'KeyX',
+  mouseSwift: 'Mouse0',
+  mouseDeflect: 'Mouse2',
+  mouseSpecial: 'Mouse1',
+  wheelNext: 'WheelDown',
+  wheelPrevious: 'WheelUp',
 }
 export const controls = [
   'Forward',
@@ -38,7 +50,7 @@ export const controls = [
   'Phantom style',
   'Breaker',
   'Dodge',
-  'Directional step',
+  'Sprint',
   'Lock / unlock',
   'Cycle target',
   'Sanguine Katana',
@@ -56,6 +68,18 @@ export const controls = [
   'Map',
   'Windstep',
   'Pause',
+  'Edge I',
+  'Edge II',
+  'Cycle edge pair',
+  'Mind’s Eye',
+  'Stealth',
+  'Medicine I',
+  'Medicine II',
+  'Swift · alternate',
+  'Deflect · alternate',
+  'Surge · alternate',
+  'Next · alternate',
+  'Previous · alternate',
 ]
 export const presets = [
   {
@@ -103,8 +127,19 @@ export const presets = [
     chroma: true,
   },
 ]
+presets.push({ ...presets[3] })
+presets.forEach((p, i) =>
+  Object.assign(p, {
+    cap: [1024, 2048, 2048, 4096, 4096][i],
+    lights: [6, 6, 10, 10, 14][i],
+    mist: [0, 1, 2, 2, 3][i],
+  }),
+)
 export const defaults = {
   preset: 1,
+  dynamic: true,
+  spatial: true,
+  feet: 69,
   ...presets[1],
   exposure: 110,
   fps: false,
@@ -126,10 +161,13 @@ export const defaults = {
 }
 export const pages = {
   Graphics: [
-    ['preset', 'Quality preset', ['Low', 'Medium', 'High', 'Ultra', 'Custom']],
+    ['preset', 'Quality preset', ['Low', 'Medium', 'High', 'Ultra', 'Cinematic', 'Custom']],
+    ['cap', 'Texture cap', ['1024', '2048', '4096'], [1024, 2048, 4096]],
+    ['lights', 'Local lights', ['6', '10', '14'], [6, 10, 14]],
+    ['mist', 'Ground mist', ['Off', 'Low', 'Medium', 'High']],
     ['scale', 'Render scale', 50, 100],
     ['shadows', 'Shadow quality', ['Off', '1024', '2048', '4096'], [0, 1024, 2048, 4096]],
-    ['wet', 'Wet reflections', ['Low', 'Medium', 'High']],
+    ['wet', 'Wet reflections & ripples', ['Low', 'Medium', 'High']],
     ['rain', 'Rain & particles', ['Off', 'Low', 'Medium', 'High']],
     ['fog', 'Atmospheric fog', ['Low', 'High']],
     ['bloom', 'Selective bloom'],
@@ -140,6 +178,7 @@ export const pages = {
     ['fps', 'FPS & frame time'],
   ],
   'Combat & Camera': [
+    ['dynamic', 'Dynamic combat FOV'],
     ['assist', 'Camera assist', ['Off', 'Combat only', 'Strong']],
     ['lockSpeed', 'Target switch sensitivity', 1, 100],
     ['timing', 'Deflect & Ghost-Step', ['Master', 'Standard', 'Forgiving']],
@@ -153,14 +192,23 @@ export const pages = {
     ['senseY', 'Vertical sensitivity', 1, 100],
     ['invert', 'Invert Y'],
   ],
-  Audio: ['master', 'combat', 'weather', 'music', 'ui'].map((key, i) => [
+  Audio: ['master', 'combat', 'weather', 'music', 'ui', 'feet'].map((key, i) => [
     key,
-    ['Master', 'Combat effects', 'Ambient weather', 'Music', 'Interface'][i],
+    ['Master', 'Combat effects', 'Ambient weather', 'Adaptive music', 'Interface', 'Footsteps'][i],
     0,
     100,
   ]),
 }
+pages.Audio.push(['spatial', 'Spatial audio'])
+const aliases = {
+  mouseSwift: 'swift',
+  mouseDeflect: 'deflect',
+  mouseSpecial: 'special',
+  wheelNext: 'next',
+  wheelPrevious: 'previous',
+}
 export const keyName = (n) =>
+  ({ Mouse0: 'LMB', Mouse1: 'MMB', Mouse2: 'RMB', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5' })[n] ||
   n.replace('Key', '').replace('Digit', '').replace('Left', ' L').replace('Right', ' R')
 export function loadSettings() {
   return { ...defaults, ...read('options', {}) }
@@ -168,7 +216,14 @@ export function loadSettings() {
 export class Input {
   constructor(g) {
     this.g = g
-    this.keys = { ...defaultKeys, ...read('keys', {}) }
+    this.keys = { ...defaultKeys }
+    const saved = read('keys', {})
+    if (!saved.edgeA)
+      for (const [name, old] of Object.entries({ crescent: 'KeyQ', shadow: 'KeyE', infuse: 'KeyR' }))
+        if (saved[name] === old) delete saved[name]
+    for (const [id, code] of Object.entries(saved))
+      if (Object.hasOwn(defaultKeys, id) && typeof code === 'string' && /^[A-Za-z0-9]+$/.test(code))
+        this.bind(id, code)
     this.down = new Set()
     this.history = 0
     this.lastSwitch = 0
@@ -177,27 +232,27 @@ export class Input {
     listener(window, 'contextmenu', (e) => e.preventDefault())
     listener(window, 'keydown', (e) => this.key(e, true))
     listener(window, 'keyup', (e) => this.key(e, false))
-    listener(this.canvas, 'mousedown', (e) => {
-      e.preventDefault()
-      if (g.menu) return
-      g.sound.unlock()
-      this.capture()
-      if (e.button === 2)
-        g.combat.defend(true, this.down.has('step') || (this.keys.step === 'ShiftLeft' && e.shiftKey))
-      if (e.button === 1) g.combat.request('special')
-      if (e.button === 0) g.combat.request('swift')
-    })
-    listener(window, 'mouseup', (e) => {
-      if (e.button === 2) g.combat.defend(false)
-    })
+    const button = (ev, code, down) => {
+      if (g.menu && !g.ui.listening && down) return
+      if (down && !g.menu) {
+        g.sound.unlock()
+        this.capture()
+      }
+      if (down || !g.menu) ev.preventDefault()
+      this.key({ code, preventDefault: () => ev.preventDefault() }, down)
+    }
+    listener(window, 'mousedown', (ev) => button(ev, 'Mouse' + ev.button, true), true)
+    listener(window, 'mouseup', (ev) => button(ev, 'Mouse' + ev.button, false), true)
     listener(
-      this.canvas,
+      window,
       'wheel',
-      (e) => {
-        e.preventDefault()
-        if (!g.menu && e.deltaY) g.combat.switchWeapon((g.j.data.weapon + 4 + Math.sign(e.deltaY)) % 4)
+      (ev) => {
+        if (!ev.deltaY) return
+        const code = ev.deltaY > 0 ? 'WheelDown' : 'WheelUp'
+        button(ev, code, true)
+        button(ev, code, false)
       },
-      { passive: false },
+      { passive: false, capture: true },
     )
     listener(window, 'mousemove', (e) => {
       if (g.menu || document.pointerLockElement !== this.canvas) return
@@ -256,6 +311,7 @@ export class Input {
     store('keys', this.keys)
   }
   key(e, pressed) {
+    if (e.target?.closest?.('#calibration') && e.code !== 'Escape') return
     const g = this.g,
       c = g.combat
     if (
@@ -286,7 +342,8 @@ export class Input {
       }
       return
     }
-    const id = Object.keys(this.keys).find((k) => this.keys[k] === e.code)
+    const bound = Object.keys(this.keys).find((k) => this.keys[k] === e.code),
+      id = aliases[bound] || bound
     if (!id) return
     if (!pressed) {
       this.down.delete(id)
@@ -306,11 +363,10 @@ export class Input {
     this.down.add(id)
     if (['left', 'forward', 'right', 'back'].includes(id)) {
       g.course = []
-      if (this.down.has('step')) c.request('dodge')
+
       return
     }
     if (id === 'step') {
-      if (g.vector().lengthSq()) c.request('dodge')
       return
     }
     const i = ['katana', 'twins', 'odachi', 'spear'].indexOf(id)
@@ -324,7 +380,7 @@ export class Input {
         c.switchWeapon((g.j.data.weapon + (id === 'next' ? 1 : 3)) % 4)
         break
       case 'deflect':
-        c.defend(true, this.down.has('step'))
+        c.defend(true)
         break
       case 'lock':
         c.cycle()

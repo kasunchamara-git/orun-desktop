@@ -28,3 +28,5 @@ License 1.1. See cormorant.txt, barlow-condensed.txt and dm-mono.txt.
 
 Tide and storm ambience were produced with OpenAI Sound for earlier
 versions of the project. Combat and interface effects use Web Audio.
+
+Three.js r180 additional loaders, WorkerPool, ColorSpaces and libraries from the official npm distribution. Draco decoder (Google) and Basis Universal transcoder (Binomial) under Apache 2.0, see decoder-apache.txt. Meshopt decoder by Arseny Kapoulkine under MIT. See vendor sources for upstream notices.

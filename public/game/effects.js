@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { clone } from '../vendor/utils/SkeletonUtils.js'
-import { V, add, glow, detach, clamp } from './core.js'
+import { dist as dist2, V, add, glow, detach, clamp } from './core.js'
 import { weapons } from './weapon.js'
 const blend = { blending: T.AdditiveBlending, transparent: true, depthWrite: false }
 const magicGeo = new T.PlaneGeometry(2, 2)
@@ -62,6 +62,64 @@ export class Effects {
   constructor(scene, world) {
     this.scene = scene
     this.world = world
+    this.lines = Array.from({ length: 24 }, () => {
+      const o = glow(
+        add(scene, new T.CylinderGeometry(0.5, 0.5, 1, 8), new T.MeshBasicMaterial({ ...blend })),
+      )
+      o.visible = false
+      return o
+    })
+    this.markers = new T.InstancedMesh(
+      new T.TorusGeometry(0.51, 0.038, 5, 20),
+      new T.MeshBasicMaterial({ transparent: true, opacity: 0.88, depthWrite: false, depthTest: false }),
+      160,
+    )
+    this.markers.frustumCulled = false
+    this.markers.renderOrder = 50
+    this.markers.count = 0
+    scene.add(this.markers)
+    this.ink = Array.from({ length: 6 }, () => {
+      const o = add(
+        scene,
+        new T.PlaneGeometry(2.2, 2.2),
+        new T.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          uniforms: { time: { value: 0 } },
+          vertexShader:
+            'varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+          fragmentShader: `varying vec2 v;uniform float time;void main(){
+ vec2 p=v-.5;float r=length(p),a=atan(p.y,p.x);
+ float w=.36+.065*sin(a*7.+r*34.-time*11.);
+ gl_FragColor=vec4(mix(vec3(.001),vec3(.68,.36,.98),smoothstep(w-.037,w,r)),1.-smoothstep(w,w+.03,r));}`,
+        }),
+      )
+      o.visible = false
+      return o
+    })
+    this.smoke = new T.InstancedMesh(
+      new T.SphereGeometry(0.5, 6, 4),
+      new T.MeshBasicMaterial({ transparent: true, opacity: 0.13, depthWrite: false }),
+      144,
+    )
+    this.smoke.count = 0
+    this.smoke.frustumCulled = false
+    scene.add(this.smoke)
+    this.outlines = new Map()
+    this.silhouette = new T.MeshBasicMaterial({
+      color: 0xef3830,
+      side: T.BackSide,
+      transparent: true,
+      opacity: 0.44,
+      depthTest: false,
+      depthWrite: false,
+    })
+    this.silhouette.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\ntransformed+=normal*.05;',
+      )
+    }
     this.ghosts = []
     this.impact = 0
     this.clock = 0
@@ -131,6 +189,121 @@ export class Effects {
       obj.visible = false
       return obj
     })
+  }
+  line(a, b, color, life, width = 0.038, lift = 0.94) {
+    const o = this.lines.find((x) => !x.visible) || this.lines[0]
+    o.visible = true
+    o.userData = { life, t: life }
+    o.material.color.set(color).multiplyScalar(2)
+    o.position.lerpVectors(a, b, 0.5)
+    o.position.y += lift
+    o.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize())
+    o.scale.set(width, a.distanceTo(b), width)
+  }
+  vortex(e) {
+    const o = this.ink.find((v) => v.userData.e === e) || this.ink.find((v) => !v.visible)
+    if (o) {
+      o.visible = true
+      o.userData.e = e
+    }
+  }
+  plumes(time, p) {
+    let n = 0
+    const m = this.tmp
+    for (const vent of this.world.vents) {
+      if (dist2(vent, p) > 49 || n >= 144) continue
+      for (let i = 0; i < 12; i++) {
+        const t = (time * 0.56 + i / 12) % 1
+        m.position.copy(vent).add(V(t * Math.sin(i * 13 + time), t * 4, t * t))
+        m.rotation.set(0, 0, 0)
+        m.scale.setScalar(i % 3 ? 0.24 + t * 0.8 : 0.12)
+        m.updateMatrix()
+        this.smoke.setMatrixAt(n, m.matrix)
+        this.smoke.setColorAt(n++, new T.Color(i % 3 ? 0x717675 : 0xff632a))
+      }
+    }
+    this.smoke.count = n
+    if (n) this.smoke.instanceMatrix.needsUpdate = this.smoke.instanceColor.needsUpdate = true
+  }
+  sense(c, cam) {
+    for (const [e, list] of this.outlines)
+      if (!c.eye || e.dead || !c.live.includes(e)) {
+        for (const o of list) o.removeFromParent()
+        this.outlines.delete(e)
+      }
+    if (c.eye)
+      for (const e of c.enemies)
+        if (!this.outlines.has(e)) {
+          const meshes = []
+          e.body.traverse((o) => {
+            if (o.isSkinnedMesh) meshes.push(o)
+          })
+          this.outlines.set(
+            e,
+            meshes.map((o) => {
+              const outline = o.clone(false)
+              outline.material = this.silhouette
+              outline.renderOrder = 44
+              outline.castShadow = false
+              o.parent.add(outline)
+              return outline
+            }),
+          )
+        }
+    const w = c.world,
+      p = c.hero.pos
+    for (const o of this.ink) {
+      const e = o.userData.e
+      if (!e) continue
+      if (e.dead || e.state !== 'tell' || !c.live.includes(e)) {
+        o.visible = false
+        o.userData.e = null
+        continue
+      }
+      o.position.copy(e.pos)
+      o.position.y += 1.82
+      o.quaternion.copy(cam.quaternion)
+      o.material.uniforms.time.value = this.clock
+    }
+    let n = 0
+    const mark = (q, col, h = 1.4, r = 0.76) => {
+      if (n >= 160 || dist2(q, p) > 75) return
+      this.markers.setMatrixAt(
+        n,
+        new T.Matrix4().compose(q.clone().add(V(0, h, 0)), cam.quaternion, V(r, r, r)),
+      )
+      this.markers.setColorAt(n++, new T.Color(col))
+    }
+    if (c.eye > 0) {
+      for (const it of w.items)
+        if (it.group.visible) mark(it.group.position, it.type === 'memory' ? 0x62deff : 0xffbf42)
+      for (const g of [...w.breakables, ...w.gates]) if (!g.dead) mark(g.pos, 0x9fffd2)
+      for (const e of c.enemies) mark(e.pos, 0xff4322, 1.13, 2.3)
+      for (const x of c.j.pr.data.bridges)
+        if (Math.abs(x - p.x) < 65) for (const z of [-22, 22]) mark(c.j.pr.point(x, z), 0x42ffff, 3)
+      for (const q of c.j.quests)
+        if (q.clue && !c.j.data.missions.includes(q.id)) {
+          for (let i = 0; i <= 14; i++) {
+            const pt = q.clue.clone().lerp(q.pos, i / 14)
+            pt.y = w.height(pt.x, pt.z)
+            mark(pt, 0x8cf5ff, 0.3, i ? 0.24 : 1)
+          }
+        }
+    }
+    this.markers.count = n
+    if (n) {
+      this.markers.instanceMatrix.needsUpdate = this.markers.instanceColor.needsUpdate = true
+    }
+    const blade = c.hero.weapons[0]
+    if (c.glint > 0 && blade)
+      this.line(
+        blade.localToWorld(V(0, 0, 0.1)),
+        blade.localToWorld(V(0, 0, c.weapon.length)),
+        0xffffff,
+        0.07,
+        0.054,
+        0,
+      )
   }
   apply(s) {
     this.density = [0, 0.28, 0.6, 1][s.rain]
@@ -215,6 +388,13 @@ export class Effects {
       }
       attribute.needsUpdate = true
     }
+    for (const o of this.lines)
+      if (o.visible) {
+        const a = o.userData
+        a.t -= dt
+        o.material.opacity = Math.max(0, a.t / a.life)
+        o.visible = a.t > 0
+      }
     this.clock += dt
     this.ribbons.forEach((r, i) => r.step(hero, hero.weapons[i], active))
     const u = this.rain.material.uniforms

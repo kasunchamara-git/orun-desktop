@@ -1,3 +1,6 @@
+import { district, wharf, vault } from './architecture.js'
+import { river, mist } from './weather.js'
+import { rainTime } from './assets.js'
 import * as T from 'three'
 import { V, rng, dist, detach, glow, add } from './core.js'
 import {
@@ -47,7 +50,21 @@ export class World {
       jade: lit(0x54fbeb, 2.4),
       gold: lit(0xffab44, 2),
     }
-    this.points = Array.from({ length: 7 }, () => {
+    this.m.blue = lit(0x3ebaff, 3)
+    this.m.silk = this.m.fabric.clone()
+    this.m.silk.onBeforeCompile = (s) => {
+      s.uniforms.clock = rainTime
+      s.vertexShader =
+        'uniform float clock;\n' +
+        s.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
+        )
+    }
+    this.mist = mist()
+    scene.add(this.mist)
+    this.points = Array.from({ length: 14 }, () => {
       const light = new T.PointLight(0xff672a, 0, 10, 1.7)
       scene.add(light)
       return light
@@ -67,7 +84,7 @@ export class World {
     }
     b.flush()
     this.backdrop.traverse((o) => (o.castShadow = false))
-    this.water = add(scene, new T.PlaneGeometry(480, 35), mat('stone', 0x1e484f, 0.68))
+    this.water = add(scene, new T.PlaneGeometry(480, 35), river(province.data.bridges))
     this.water.rotation.x = -PI / 2
     this.water.geometry.attributes.uv.array.forEach((v, i, arr) => (arr[i] = v * (i % 2 ? 4 : 64)))
     this.seeds = []
@@ -203,7 +220,7 @@ export class World {
       b.item(pole, m.red, x, y - 0.52, z, 0.042, 0.455, 0.042)
       b.item(pole, m.dark, x, y + 0.46, z, 0.04, 0.43, 0.04)
     }
-    t.lamps.push({ pos: V(x, y, z), color: low ? 0xffa34b : 0xff5219 })
+    t.lamps.push({ pos: V(x, y, z), color: low ? 0xff9b3d : 0xff5a2a })
   }
   gate(t, x, y, z, ry, ruin = false, span = 9.4) {
     const b = t.b,
@@ -237,7 +254,7 @@ export class World {
         put(pole, m.red, k, 2.68, 0, 0.52, 5.5, 0.52)
         for (let j of [0.92, 1.4, 3.74, 4.51, 5.19]) put(band, m.brass, k, j, 0, 0.62, 0.11, 0.62)
         put(plank, m.dark, k, 4.17, 0, 0.25, 2.15, 0.45, -sign * 0.79)
-        put(pennant, m.fabric, k - sign * 0.74, 2.87, 0.18, 0.962, 3.24, 1)
+        put(pennant, m.silk, k - sign * 0.74, 2.87, 0.18, 0.962, 3.24, 1)
         put(plank, m.brass, k - sign * 0.74, 1.29, 0.29, 0.94, 0.062, 0.06)
         this.lantern(t, ...wp(k + sign * 0.97, 4.37))
       }
@@ -302,7 +319,17 @@ export class World {
       group.position.copy(p)
       t.root.add(group)
       if (type === 'chest') buildContainer(group, 'chest', m)
-      const gem = glow(add(group, hoop, m.gold, 0, type === 'memory' ? 1.32 : 1.64, 0))
+      if (type === 'memory')
+        for (let j = 0; j < 8; j++) {
+          const leaf = glow(
+            add(group, petal, m.blue, 0.22 * Math.sin(j * 0.785), 1.13, 0.22 * Math.cos(j * 0.785)),
+          )
+          leaf.scale.set(0.34, 0.57, 0.58)
+          leaf.rotation.set(-0.56, j * 0.785, 0, 'YXZ')
+        }
+      const gem = glow(
+        add(group, hoop, type === 'memory' ? m.blue : m.gold, 0, type === 'memory' ? 1.32 : 1.64, 0),
+      )
       gem.scale.setScalar(0.64)
       const heart = glow(add(group, orb, m.core, 0, gem.position.y, 0))
       heart.scale.set(0.083, 0.345, 0.083)
@@ -318,7 +345,18 @@ export class World {
     const root = new T.Group(),
       b = new Batch(root, a),
       r = rng(2221 + tx * 13391 + tz * 7)
-    const t = { root, b, solid: [], debris: [], lamps: [], items: [], ground: [] }
+    const t = {
+      root,
+      b,
+      wheels: [],
+      vents: [],
+      gates: [],
+      solid: [],
+      debris: [],
+      lamps: [],
+      items: [],
+      ground: [],
+    }
     const clearance = (x, z, r) => !this.seeds.some((s) => Math.hypot(s.x - x, s.z - z) < r)
     const within = (x, z) => x >= x0 && x < x0 + W && z >= z0 && z < z0 + W
     const floor = surface(
@@ -393,7 +431,7 @@ export class World {
           const xx = s * 5.77
           b.item(pole, m.red, xx, y + 2.16, z, 0.145, 4.37, 0.145)
           b.item(plank, m.dark, xx, y + 4.12, z, 2.66, 0.146, 0.17)
-          b.item(pennant, m.fabric, xx - s * 0.56, y + 2.49, z, 0.93, 3.12, 1)
+          b.item(pennant, m.silk, xx - s * 0.56, y + 2.49, z, 0.93, 3.12, 1)
           this.lantern(t, xx + s * 0.78, y + 3.55, z)
           this.lantern(t, 4.24 * s, pr.height(s * 4.24, z + 1.9), z + 1.9, true)
           for (let k = 0; k < 3; k++) b.prop('fern', s * (3.85 + r()), y, z - r() * 3, 1.82, r() * 6)
@@ -413,6 +451,7 @@ export class World {
     }
     for (const x of pr.data.bridges)
       if (within(x, 0)) {
+        wharf(this, t, x)
         for (let j = -20; j <= 20; j++) {
           const y = pr.height(x, j)
           b.item(plank, m.timber, x, y - 0.126, j, 7.95, 0.245, 1.03, 0, j * 0.0069)
@@ -470,6 +509,18 @@ export class World {
     }
     this.wayside(t, within)
     this.sideCourts(t, within)
+    for (const q of this.state.quests)
+      if (q.gate != null && within(q.pos.x, q.pos.z) && !this.state.data.open.includes(q.id))
+        vault(this, t, q)
+    for (const [i, p] of [
+      ...this.state.shrines,
+      ...this.state.locations,
+      ...this.state.quests.filter((q) => q.type !== 'chest').map((q) => q.pos),
+    ].entries()) {
+      if (!within(p.x, p.z)) continue
+      const c = pr.point(p.x + (i % 2 ? -10 : 10), p.z - 5)
+      if (clearance(c.x, c.z, 4) && pr.sample(c.x, c.z, 1) > 4) district(this, t, c, i * 0.73, i)
+    }
     for (const s of this.seeds) if (within(s.x, s.z)) this.piece(t, s, pr.point(s.x, s.z))
     for (const e of a.manifest.placements || [])
       if (within(e.x, e.z)) {
@@ -541,6 +592,11 @@ export class World {
           )
       for (const s of [-1, 1]) {
         const o = point(s * 4.62, 0)
+        if (s === side || n % 3 === 1) {
+          const c = point(s * 6.9, 1)
+          if (pr.sample(c.x, c.z, 1) > 4.8 && !this.seeds.some((a) => Math.hypot(a.x - c.x, a.z - c.z) < 4))
+            district(this, t, c, heading, n)
+        }
         this.lantern(t, o.x, o.y, o.z, true)
         if (!main && n % 3) continue
         if (n % 3 === 0) {
@@ -567,7 +623,14 @@ export class World {
           }
         }
       }
-      if (n % 3 === 0) this.gate(t, p.x, p.y, p.z, heading, n % 2 === 0)
+      if (
+        n % 3 === 0 &&
+        [-4.7, 4.7].every((dx) => {
+          const a = point(dx, 0)
+          return pr.sample(a.x, a.z, 1) > 3
+        })
+      )
+        this.gate(t, p.x, p.y, p.z, heading, n % 2 === 0)
       if (!main && n % 4 !== 0) continue
       if (n % 5 === 2) {
         const fallen = point(-side * 7, -6)
@@ -575,6 +638,7 @@ export class World {
           b.prop('log', fallen.x, fallen.y - 0.12, fallen.z, 2.93, heading + 0.51)
       }
       const pile = point(side * 3.8, 3.5)
+      if (pr.sample(pile.x, pile.z, 1) < 2.3) continue
       if (this.seeds.some((s) => Math.hypot(s.x - pile.x, s.z - pile.z) < 2)) continue
       const key = pile.x.toFixed(2) + '/' + pile.z.toFixed(2)
       if (!this.state.broken.has(key)) {
@@ -627,6 +691,8 @@ export class World {
     this.solid = values.flatMap((t) => t.solid)
     this.breakables = values.flatMap((t) => t.debris)
     this.lamps = values.flatMap((t) => t.lamps)
+    this.gates = values.flatMap((t) => t.gates)
+    this.vents = values.flatMap((t) => t.vents)
     this.items = values.flatMap((t) => t.items)
   }
   cull(camera) {
@@ -650,16 +716,45 @@ export class World {
   }
   light(pos, time) {
     this.lamps.sort((a, b) => a.pos.distanceToSquared(pos) - b.pos.distanceToSquared(pos))
-    this.points.forEach((light, i) => {
-      const l = this.lamps[i]
-      light.intensity = l
-        ? Math.max(0, 1 - dist(pos, l.pos) / 28) * (15 + 2.3 * Math.sin(time * 7.2 + i))
-        : 0
-      if (l) {
-        light.position.copy(l.pos)
-        light.color.set(l.color)
+    rainTime.value = time
+    const dt = Math.min(0.1, time - (this.previous || 0))
+    this.previous = time
+    const selected = new Set(this.lamps.slice(0, this.budget || 10))
+    const free = [...selected].filter((l) => !this.points.some((p) => p.lamp === l))
+    for (const light of this.points) {
+      if (!selected.has(light.lamp)) {
+        light.intensity *= Math.exp(-dt * 10)
+        if (light.intensity > 0.06) continue
+        light.lamp = free.shift()
       }
-    })
+      const l = light.lamp
+      if (!l) {
+        light.intensity = 0
+        continue
+      }
+      light.position.copy(l.pos)
+      light.color.set(l.color)
+      light.intensity +=
+        (Math.max(0, 1 - dist(pos, l.pos) / 27) * (19 + 1.8 * Math.sin(time * 6 + l.pos.x)) -
+          light.intensity) *
+        (1 - Math.exp(-dt * 9))
+    }
+    for (const t of this.tiles.values()) for (const wheel of t.wheels) wheel.rotation.z = time * 0.29
+    for (const v of this.gates) {
+      v.dead = this.state.data.open.includes(v.id)
+      v.group.visible = !v.dead
+    }
+    if (!this.mistPos || dist(pos, this.mistPos) > 6 || this.mistCount !== this.mist.count) {
+      this.mistPos = pos.clone()
+      this.mistCount = this.mist.count
+      const matrix = new T.Matrix4()
+      for (let i = 0; i < this.mist.count; i++) {
+        const x = Math.round(pos.x / 8) * 8 + ((i % 8) - 3.5) * 11,
+          z = Math.round(pos.z / 8) * 8 + (Math.floor(i / 8) - 3.5) * 11
+        this.mist.setMatrixAt(i, matrix.makeTranslation(x, this.height(x, z) + 0.66, z))
+      }
+      this.mist.instanceMatrix.needsUpdate = true
+    }
     for (const it of this.items) {
       it.group.visible =
         it.type === 'memory'

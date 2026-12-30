@@ -41,8 +41,10 @@ try {
     g.cfg.scale = 54
     g.apply()
     g.combat.request('infuse')
+    g.combat.request('eye')
     g.frame(0.04)
     const r = g.display.r
+    if (!g.streamer.active) throw Error('Region missing')
     const pixels = new Uint8Array(4)
     const gl = r.getContext()
     gl.readPixels(45, 50, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)

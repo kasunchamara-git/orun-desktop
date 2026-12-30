@@ -1,3 +1,5 @@
+import { RegionAssetStreamer } from './streaming.js'
+import { initCodecs, closeCodecs, rainForce, setCap } from './assets.js'
 import { V, dir, angle, delta, dist, nearest, store, clamp } from './core.js'
 import { loadAssets, surfaces, issues } from './assets.js'
 import { Renderer } from './renderer.js'
@@ -13,11 +15,12 @@ import { UI } from './ui.js'
 const $ = (id) => document.getElementById(id)
 
 class Game {
-  constructor(a) {
+  constructor(a, display) {
     this.assets = a
     this.cfg = loadSettings()
     this.sound = new Sound()
-    this.display = new Renderer($('world'), a.sky)
+    this.display = display
+    this.display.scene.environment = a.sky
     this.scene = this.display.scene
     this.cam = this.display.cam
     this.pr = new Province(a)
@@ -36,6 +39,7 @@ class Game {
     this.menu = 'Home'
     this.combat = new Combat(this)
     this.input = new Input(this)
+    this.streamer = new RegionAssetStreamer(this)
     this.ui = new UI(this)
     this.time = 0
     this.frames = 0
@@ -56,7 +60,17 @@ class Game {
             Math.round(this.frames / this.sample) +
             ' fps　' +
             ((this.sample * 1000) / this.frames).toFixed(1) +
-            ' ms'
+            ' ms · ' +
+            this.display.totalCalls +
+            ' calls · ' +
+            Math.round(this.display.triangles / 1000) +
+            'k triangles · ' +
+            this.display.r.info.memory.textures +
+            ' textures · ' +
+            this.streamer.active +
+            ' · pack estimate ' +
+            this.streamer.mib +
+            ' MiB'
         this.frames = 0
         this.sample = 0
       }
@@ -76,6 +90,13 @@ class Game {
     store('options', s)
     this.display.apply(s)
     this.surfaces.setWet(s.wet)
+    this.world.budget = s.lights
+    this.world.points.forEach((l, i) => (l.visible = i < s.lights))
+    this.world.mist.count = [0, 24, 42, 64][s.mist]
+    rainForce.value = s.rain / 3
+    setCap(s.cap)
+    if (this.texCap && this.texCap !== s.cap) this.surfaces.resize(s.cap)
+    this.texCap = s.cap
     this.fx.apply(s)
     this.sound.apply(s)
     $('fps').hidden = !s.fps
@@ -193,6 +214,16 @@ class Game {
     }
     const rec = e.rec
     if (rec.side !== undefined && c.enemies.some((other) => other.rec.side === rec.side)) return
+    if (
+      rec.side !== undefined &&
+      j.quests.find((q) => q.type !== 'chest' && q.id === rec.side)?.type === 'ambush' &&
+      (d.waves[rec.side] || 0) < 2
+    ) {
+      d.waves[rec.side] = (d.waves[rec.side] || 0) + 1
+      j.save()
+      this.note('The next bell sounds')
+      return
+    }
     j.victory(rec)
     if (j.pin && dist(rec.pos, j.pin) < 5) j.mark(null, '')
     this.note(
@@ -283,7 +314,7 @@ class Game {
         if (!d.shrines.includes(i)) d.shrines.push(i)
         d.checkpoint = i
         c.hp = c.maxHP
-        c.guard = 100
+        c.rest()
         j.save()
         this.note('Shrine lit　 /　 Journey saved')
         this.sound.fx('bell')
@@ -297,7 +328,7 @@ class Game {
       c.hp = Math.min(c.maxHP, c.hp + 15)
       j.award([1, 1, 0])
       this.note(this.pr.legend.find_names[mi] + '　 /　 +3 vitality', 3000)
-      this.sound.fx('bell')
+      this.sound.fx('whisper', memory)
     }
     if (person && dist(person.pos, p) < 2.95)
       this.near = { label: 'Speak to ' + person.text.split('/')[0].trim(), kind: 'talk' }
@@ -306,6 +337,13 @@ class Game {
       j.quests.filter((q) => q.type === 'chest' && !d.treasures.includes(q.id)),
       2.87,
     )
+    if (chest && chest.gate != null && !d.open.includes(chest.id)) {
+      this.near = {
+        kind: 'sealed',
+        label: 'Use ' + ['Iron Grapple', 'Bashpole', 'Flaming Mane'][chest.gate],
+      }
+      return
+    }
     if (chest) this.near = { kind: 'treasure', label: 'Open ' + chest.name, item: chest }
     if (j.pin && dist(j.pin, p) < 1.25 && !j.quests.some((q) => q.pos === j.pin)) j.mark(null, '')
   }
@@ -313,13 +351,14 @@ class Game {
     if (!this.near || this.combat.engaged || this.combat.downed || this.trial) return
     const { kind, item } = this.near
     this.sound.fx('bell')
+    if (kind === 'sealed') return
     if (kind === 'talk') {
       this.note(this.contact.text, 5800)
       return
     }
     if (kind === 'rest') {
       this.combat.hp = this.combat.maxHP
-      this.combat.guard = 100
+      this.combat.rest()
       this.j.save()
       this.note('Vitality restored　 /　 Journey saved')
       return
@@ -338,6 +377,9 @@ class Game {
     const p = this.hero.pos,
       c = this.combat,
       cam = this.cam
+    const fov = 57 + (this.cfg.dynamic ? Math.min(1, c.pulse * 4) * 7 : 0)
+    cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 15))
+    cam.updateProjectionMatrix()
     if (this.ui.openedFromHome) {
       cam.position.copy(p).add(V(-0.3 + 0.18 * Math.sin(this.time * 0.24), 1.32, 2.34))
       cam.lookAt(p.clone().add(V(-1.61, 1.17, -0.65)))
@@ -356,9 +398,18 @@ class Game {
     const r = cinematic ? 2.6 : focus ? 4.75 : 3.78
     const center = p.clone().add(V(0, cinematic ? 1.1 : 1.4, 0)),
       right = dir(yaw - Math.PI / 2)
+    const flank =
+      focus &&
+      nearest(
+        p,
+        c.enemies.filter((e) => e !== focus && e.alert),
+        9,
+      )
+    this.shoulder =
+      (this.shoulder ?? 0.52) + ((focus ? 1.32 : 0.52) - (this.shoulder ?? 0.52)) * (1 - Math.exp(-dt * 8))
     const off = dir(yaw)
-      .multiplyScalar(-r * Math.cos(this.pitch))
-      .addScaledVector(right, focus ? 1.64 : 0.52)
+      .multiplyScalar(-(r + (flank ? 1 : 0)) * Math.cos(this.pitch))
+      .addScaledVector(right, this.shoulder)
     off.y = Math.sin(this.pitch) * r + (focus ? 0.65 : 0)
     const end = center.clone()
     for (let i = 1; i <= 18; i++) {
@@ -366,6 +417,9 @@ class Game {
       if (i > 3 && this.world.hit(q.x, q.z, 0.13)) break
       end.copy(q)
     }
+    const fraction = end.distanceTo(center) / off.length()
+    this.boom = Math.min(fraction, (this.boom ?? fraction) + dt * 1.9)
+    end.copy(center).addScaledVector(off, this.boom)
     end.y = Math.max(end.y, this.world.height(end.x, end.z) + 0.49)
     const jitter = (0.083 * this.fx.impact * this.cfg.shake) / 100
     end.x += (Math.random() - 0.5) * jitter
@@ -373,6 +427,7 @@ class Game {
     cam.position.copy(end)
     center.addScaledVector(right, cinematic ? -0.42 : focus ? 0.02 : 0.39)
     if (focus) center.y += clamp((focus.pos.y - p.y) * 0.4, -0.72, 0.75) - 0.18
+    if (flank) center.lerp(flank.pos, 0.13)
     cam.lookAt(center)
     cam.updateMatrixWorld()
   }
@@ -400,16 +455,25 @@ class Game {
     this.time += dt
     this.simulate(dt)
     this.camera(dt)
+    this.streamer.update(this.hero.pos, this.cfg.cap)
+    this.sound.update(this, dt)
+    this.fx.plumes(this.time, this.hero.pos)
     this.world.light(this.hero.pos, this.time)
+    this.fx.sense(this.combat, this.cam)
+    this.calibrator?.draw(dt)
     this.world.cull(this.cam)
     this.fx.tick(dt, this.hero, !this.menu && this.combat.swinging, this.combat.infusion > 0)
     if (!this.menu && (this.uiTime -= dt) <= 0) {
       this.ui.update()
       this.uiTime = 0.052
     }
-    this.display.render(this.hero.pos, this.fx.impact)
+    this.display.render(this.hero.pos, this.fx.impact, Math.min(1, this.combat.pulse * 3), this.combat.eye)
   }
   dispose() {
+    this.disposed = true
+    this.streamer.dispose()
+    closeCodecs()
+    this.calibrator?.dispose()
     cancelAnimationFrame(this.raf)
     this.npc?.dispose()
     this.hero.dispose()
@@ -432,13 +496,21 @@ class Game {
 }
 async function start() {
   try {
+    const display = new Renderer($('world'), null)
+    initCodecs(display.r)
+    setCap(loadSettings().cap)
     const a = await loadAssets((ratio) => {
       document.querySelector('progress').value = ratio
       $('status').textContent = 'Preparing the mountain road　 ' + Math.floor(ratio * 100) + '%'
     })
-    const game = new Game(a)
+    const game = new Game(a, display)
     if (issues.length) $('status').textContent = 'Using fallback materials'
     $('boot').hidden = true
+    await a.finish()
+    if (!game.disposed) {
+      game.world.restart()
+      game.assets.revision = (game.assets.revision || 0) + 1
+    }
     return game
   } catch (error) {
     $('status').textContent = 'Start the local server and enable WebGL 2. ' + error.message

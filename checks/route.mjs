@@ -63,3 +63,48 @@ for (const pos of [...j.memories, ...j.locations, ...j.shrines, ...j.quests.map(
 }
 assert.equal(w.tiles.size, 9)
 console.log('Road simulation passed. Ten story goals, river crossing and map routes checked.')
+const { biome, regions } = await import('../public/game/biomes.js')
+const { selectEntries, RegionAssetStreamer } = await import('../public/game/streaming.js')
+const { phrase } = await import('../public/game/bosses.js')
+assert.deepEqual(
+  [2401, 2400, 1000, -1000, -3000, -3001].map((z) => biome(z).id),
+  ['loom', 'kiln', 'river', 'river', 'drum', 'cinder'],
+)
+assert.deepEqual(regions(999), ['river', 'kiln'])
+const kits = Array.from({ length: 120 }, (_, i) => ({
+  key: String(i),
+  region: 'loom',
+  kind: 'prop',
+  x: 0,
+  z: 4648 + i,
+  mib: 128,
+}))
+assert.equal(selectEntries(kits, start, 'loom', 768).size, 6)
+const streamer = new RegionAssetStreamer({ assets: { motions: {} }, sound: {}, surfaces: {} })
+streamer.catalog.set('loom', kits)
+streamer.catalog.set('cinder', [])
+let disposed = 0
+streamer.load = async () => ({
+  dispose() {
+    disposed++
+  },
+})
+streamer.game.scene = { add() {} }
+streamer.update(start, 1024)
+await new Promise(setImmediate)
+assert.equal(streamer.live.size, 3)
+streamer.update(pr.point(0, -4000), 1024)
+assert.equal(disposed, 3)
+assert.equal(streamer.live.size, 0)
+streamer.update(start, 1024)
+streamer.dispose()
+await new Promise(setImmediate)
+assert.equal(disposed, 4)
+for (const rec of j.enemies.slice(0, 10)) {
+  const e = { rec, phase: 0, phrases: 0 }
+  const first = phrase(e)
+  e.phase = 1
+  e.phrases = 0
+  assert.notEqual(first, phrase(e))
+}
+console.log('Streaming selection, late disposal and ten phase changes passed.')

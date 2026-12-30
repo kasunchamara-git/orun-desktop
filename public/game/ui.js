@@ -1,3 +1,5 @@
+import { panel, Calibrator } from './calibrator.js'
+import { charms, skills, edges } from './edges.js'
 import { arts } from './arts.js'
 import { V, dist, delta, angle, store, clamp } from './core.js'
 import { weapons, stats } from './weapon.js'
@@ -7,7 +9,7 @@ const $ = (id) => document.getElementById(id)
 const btn = (text, action, cls = '', disabled = false) =>
   `<button data-act="${action}" class="${cls}" ${disabled ? 'disabled' : ''}>${text}</button>`
 const bar = (id, x) => ($(id).style.transform = 'scaleX(' + clamp(x, 0, 1) + ')')
-const tabs = ['Journal', 'Map', 'Arsenal', ...Object.keys(pages)]
+const tabs = ['Journal', 'Map', 'Arsenal', 'Wardrobe', ...Object.keys(pages)]
 const mouse = ['LMB　Swift chain', 'RMB　Deflect / guard', 'MMB　Surge / finish', 'Wheel　Change weapon']
 const num = (n) => String(n).padStart(2, '0')
 export class UI {
@@ -40,12 +42,12 @@ export class UI {
       s = g.cfg
     s[k] = el.type === 'checkbox' ? el.checked : +el.value
     if (el.type === 'range') el.nextElementSibling.textContent = s[k] + '%'
-    if (k === 'preset' && s.preset !== 4) {
+    if (k === 'preset' && s.preset !== 5) {
       Object.assign(s, presets[s.preset])
       this.draw()
     } else if (k in presets[0]) {
-      s.preset = 4
-      document.querySelector('[data-option=preset]').value = 4
+      s.preset = 5
+      document.querySelector('[data-option=preset]').value = 5
     }
     g.apply()
   }
@@ -93,6 +95,33 @@ export class UI {
         g.apply()
         this.draw()
         break
+      case 'train':
+        j.train(n)
+        this.draw(true)
+        break
+      case 'meds':
+        j.data.medicines.reverse()
+        j.save()
+        this.draw(true)
+        break
+      case 'charm': {
+        const d = j.data
+        if (d.charms.includes(+n)) d.charms = d.charms.filter((v) => v !== +n)
+        else if (d.earned.includes(+n) && d.charms.length < d.slots) d.charms.push(+n)
+        j.save()
+        this.draw(true)
+        break
+      }
+      case 'edge': {
+        const i = +n % 2,
+          k = Math.floor(+n / 2),
+          a = j.data.edges
+        if (a[1 - i] === k) a[1 - i] = a[i]
+        a[i] = k
+        j.save()
+        this.draw(true)
+        break
+      }
       case 'upgrade':
         if (j.upgrade(+n)) {
           g.sound.fx('bell')
@@ -113,7 +142,7 @@ export class UI {
         break
       case 'mark': {
         const q = j.quests[+n]
-        j.mark(q.pos, q.name)
+        j.mark(q.clue && !j.data.traced.includes(q.id) ? q.clue : q.pos, q.name)
         g.resume()
         break
       }
@@ -144,6 +173,8 @@ export class UI {
       d = j.data,
       mode = g.menu,
       root = $('content')
+    g.calibrator?.dispose()
+    g.calibrator = null
     const offset = preserve ? root.querySelector('.scroll')?.scrollTop || 0 : 0
     $('hud').hidden = !!mode
     $('menu').hidden = !mode
@@ -192,7 +223,7 @@ export class UI {
         html = this.card(
           'The sword school',
           'COMBAT　 /　 MOUSE & KEYBOARD',
-          `<p>Chain four left clicks. After landing a cut, click right to break posture or use Shift + right click. Hold right to guard.</p><p style="color:#79caff">Blue • Tap right just before impact. A perfect deflect breaks posture and carries you behind your attacker.</p><p style="color:#ff8871">Red • Guard fails. Dodge just before impact with Space or Shift and a direction.</p><p>Middle click spends 55 Essence on your weapon’s surge. When a guard breaks, get close and middle click for a finisher. Switch weapons to recover Sha-Chi.</p><p>Visit shrines to heal. Recover gold memories. Open chests with the interaction key and spend materials in the Arsenal.</p>`,
+          `<p>Chain four left clicks. After landing a cut, click right to break posture or use B. Hold right to guard.</p><p style="color:#79caff">Blue • Tap right just before impact. A perfect deflect breaks posture and carries you behind your attacker.</p><p style="color:#ff8871">Red • Guard fails. Dodge just before impact with Space and a direction.</p><p>Middle click spends 55 Essence on your weapon’s surge. When a guard breaks, get close and middle click for a finisher. Switch weapons to recover Sha-Chi.</p><p>Visit shrines to heal. Black smoke drains Chi. Dodge or swap. Track blue flowers with Mind’s Eye. Open chests with the interaction key and spend materials in the Arsenal.</p>`,
           btn('View all bindings', 'Controls', 'primary') + back,
         )
         break
@@ -259,6 +290,7 @@ export class UI {
     }
     const scroll = root.querySelector('.scroll')
     if (scroll) scroll.scrollTop = offset
+    if (mode === 'Wardrobe') g.calibrator = new Calibrator(g)
     if (mode === 'Map') this.map()
   }
   page(mode) {
@@ -308,6 +340,7 @@ export class UI {
       }
       return html
     }
+    if (mode === 'Wardrobe') return panel
     if (mode === 'Arsenal') {
       return (
         '<div class="sub">' +
@@ -319,13 +352,35 @@ export class UI {
               s = stats(i, tier),
               p = prices[tier]
             return `<div class="item"><div class="note" style="color:#${s.color.toString(16).padStart(6, '0')}">TIER ${tier + 1}　/　${s.style}</div>
-    <h3>${s.name}</h3><p>Attack ${s.damage}　 Break ${s.break}　 Magic ${Math.round(100 * s.magic)}%</p>
-    <div class="sub">${p ? p.map((n, i) => n + ' ' + ['shards', 'amber', 'seals'][i]).join(' · ') : 'Fully tempered'}</div>
+    <h3>${s.name}</h3><p>Attack ${s.damage}　 Break ${Math.round(s.break * (1 + d.nodes[i] * 0.1))}　 Magic ${Math.round(100 * s.magic)}%</p>
+    <div class="sub">${p ? p.map((n, i) => n + ' ' + ['shards', 'amber', 'seals', 'dust'][i]).join(' · ') : 'Fully tempered'}</div>
     ${btn(i === d.weapon ? 'Equipped' : 'Equip', 'equip:' + i, '', i === d.weapon || !!g.combat.move)}
-    ${btn('Temper', 'upgrade:' + i, 'primary', !p || p.some((n, k) => d.bag[k] < n) || !!g.combat.move)}<p>${s.burst}　 /　 55 Essence</p></div>`
+    ${btn('Temper', 'upgrade:' + i, 'primary', !p || p.some((n, k) => d.bag[k] < n) || !!g.combat.move)}<p>${s.burst}　 /　 55 Essence</p><p>${skills[i].map((v, n) => (tier > n ? '◆ ' : '◇ ') + v).join(' · ')}</p></div>`
           })
           .join('') +
-        '</div><p>Break chests open with the interact key. Hunts and story duels reward seals. Finish any current attack before changing equipment.</p>'
+        `</div><div class="sub">Training · 2 shards, 2 amber, 1 seal from level 2, dust as marked</div>
+ ${['slots', 'capacity', 'potency', 'node0', 'node1', 'node2', 'node3']
+   .map((k, i) => {
+     const v = i < 3 ? d[k] : d.nodes[i - 3],
+       max = i === 0 ? 6 : i < 3 ? 4 : 2
+     return btn(
+       (['Charm slots', 'Maximum Chi', 'Medicine strength'][i] || weapons[i - 3].name + ' +10% break') +
+         ' ' +
+         v +
+         '/' +
+         max +
+         (v === max ? '' : ' · ' + (3 + v) + ' dust'),
+       'train:' + k,
+       '',
+       v >= max,
+     )
+   })
+   .join('')}
+ <div class="sub">Charms · ${d.charms.length} / ${d.slots}</div>${charms.map((x, i) => btn(x, 'charm:' + i, d.charms.includes(i) ? 'active' : '', !d.earned.includes(i))).join('')}
+ <div class="sub">Phantom Edges · Equip either slot</div>
+ ${edges.map((x, k) => '<div class="row">' + x + '<div>' + [0, 1].map((i) => btn('Slot ' + (i + 1), 'edge:' + (2 * k + i), d.edges[i] === k ? 'active' : '')).join('') + '</div></div>').join('')}
+ ${btn('Swap medicines · ' + d.medicines.map((i) => (i ? 'Warm Lotus' : 'Rain-Dew')).join(' / '), 'meds')}
+ <p>Rest at a shrine to recover six Sparks and three doses in each slot. Executions restore one Spark.</p>`
       )
     }
     if (mode === 'Map')
@@ -336,11 +391,14 @@ export class UI {
   <div class="sub">Side missions　 /　 ${d.missions.length} of 20　 ·　 Treasures ${d.treasures.length}/30</div><div class="grid">
   ${j.quests
     .map((q, i) => ({ ...q, i }))
-    .filter((q) => q.type !== 'chest')
+    .filter((q) => q.type !== 'chest' || q.gate != null)
     .sort((a, b) => dist(a.pos, g.hero.pos) - dist(b.pos, g.hero.pos))
     .map(
       (q) =>
-        `<div class="item"><div class="note">${q.type === 'hunt' ? 'Monster hunt' : 'Ambush shrine'}　 /　 ${Math.round(dist(q.pos, g.hero.pos))} m</div><h3>${q.name}</h3>${btn(d.missions.includes(q.id) ? 'Complete' : 'Track mission', 'mark:' + q.i, '', d.missions.includes(q.id) || g.trial)}</div>`,
+        `<div class="item"><div class="note">${{ hunt: 'Monster hunt', duel: 'Swordmaster', ambush: 'Cursed shrine', chest: 'Relic vault' }[q.type]} · ${Math.round(dist(q.pos, g.hero.pos))} m</div><h3>${q.name}</h3>
+<p>${q.type === 'hunt' ? (d.traced.includes(q.id) ? 'Follow the blue scent. Slay the beast.' : 'The rain smells of ash. Use Mind’s Eye at the roadside clue.') : q.type === 'ambush' ? 'Each toll calls the drowned. Wave ' + (1 + (d.waves[q.id] || 0)) + '/3' : q.type === 'duel' ? 'A former collector guards the last lesson. Challenge them alone.' : 'The old lock remembers its maker. ' + (d.open.includes(q.id) ? 'Open the coffer.' : 'Use ' + edges[q.gate])}</p>
+<p>Charm · ${charms[(q.type === 'chest' ? q.id : q.id + 1) % 6]} · Dust</p>
+${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : btn('Track mission', 'mark:' + q.i, '', g.trial)}</div>`,
     )
     .join('')}</div>
   <div class="sub">Recovered memories　 /　 ${d.memories.length} of 20</div>${d.memories.map((i) => '<h3>' + j.pr.legend.find_names[i] + '</h3><p>' + j.pr.legend.fragments[i] + '</p>').join('')}`
@@ -436,7 +494,7 @@ export class UI {
       j = g.j
     const kn = (k) => keyName(g.input.keys[k])
     bar('hp', c.hp / c.maxHP)
-    bar('chi', c.guard * 0.01)
+    bar('chi', c.guard / c.maxGuard)
     bar('essence', c.essence * 0.01)
     $('hpText').textContent = Math.ceil(c.hp) + ' / ' + c.maxHP
     $('meters').textContent = 'SHA-CHI ' + Math.floor(c.guard) + '   /   ESSENCE ' + Math.floor(c.essence)
@@ -449,15 +507,30 @@ export class UI {
     $('foe').hidden = !f
     $('focus').hidden = !c.lock
     if (f) {
-      $('enemyName').textContent = f.rec.name
+      $('enemyName').textContent =
+        f.rec.name +
+        (f.armored ? ' · SHIELD' : '') +
+        (f.signature ? ' · ' + f.signature + (f.phase ? ' II' : ' I') : '') +
+        ''
       bar('ehp', f.hp / f.hpMax)
       bar('eguard', f.guard / f.maxGuard)
       const warn = f.state === 'tell',
-        msg = { n: 'CUT　 /　 Guard', b: 'BRUTAL　 /　 Deflect', r: 'KILLER　 /　 Dodge' }
+        msg = {
+          d: 'DEVOUR · Dodge or swap',
+          n: 'CUT　 /　 Guard',
+          b: 'BRUTAL　 /　 Deflect',
+          r: 'KILLER　 /　 Dodge',
+        }
       $('attack').textContent =
         f.state === 'broken' ? 'GUARD BROKEN　 /　 Middle click' : warn ? msg[f.attack] : ''
       $('attack').style.color =
-        warn && f.attack === 'r' ? '#ff7162' : warn && f.attack === 'b' ? '#62cfff' : '#ffdda1'
+        warn && f.attack === 'd'
+          ? '#dbadff'
+          : warn && f.attack === 'r'
+            ? '#ff7162'
+            : warn && f.attack === 'b'
+              ? '#62cfff'
+              : '#ffdda1'
       if (c.lock) {
         const p = c.lock.pos
           .clone()
@@ -485,12 +558,14 @@ export class UI {
           '</span>',
       )
       .join('')
-    $('arts').innerHTML = arts
-      .map(
-        ({ name, action }, i) =>
-          `<span class="${c.cd[i] > 0 ? 'off' : ''}"><kbd>${c.cd[i] > 0 ? Math.ceil(c.cd[i]) : kn(action)}</kbd>${name}</span>`,
-      )
-      .join('')
+    $('arts').innerHTML =
+      d.edges.map((k, i) => `<span><kbd>${kn(i ? 'edgeB' : 'edgeA')}</kbd>${edges[k]}</span>`).join('') +
+      arts
+        .map(
+          ({ name, action }, i) =>
+            `<span class="${c.cd[i] > 0 ? 'off' : ''}"><kbd>${c.cd[i] > 0 ? Math.ceil(c.cd[i]) : kn(action)}</kbd>${name}</span>`,
+        )
+        .join('')
     $('toast').textContent = performance.now() < g.noteEnd ? g.message : ''
     $('prompt').textContent = g.trial
       ? ''
@@ -501,6 +576,20 @@ export class UI {
         : g.near
           ? kn('interact') + '　' + g.near.label
           : kn('wind') + (g.course.length ? '　Stop Windstep' : '　Windstep')
+    $('fieldKit').innerHTML =
+      `<span id="refill" style="--charge:${100 * (1 - c.switchCd / 4.5)}%"></span>${c.switchCd ? c.switchCd.toFixed(1) + 's' : 'SWAP READY'}　 ${'◆'.repeat(c.sparks) + '◇'.repeat(6 - c.sparks)}　${kn('cycleEdge')} Cycle<br>${d.medicines.map((v, i) => kn(i ? 'lotus' : 'dew') + ' ' + (v ? 'Lotus' : 'Dew') + ' ×' + c.meds[i]).join('　')}　${kn('eye')} Eye ${c.eyeCd ? Math.ceil(c.eyeCd) + 's' : '◆'}`
+    const context =
+      c.chain > 0
+        ? 'CHAIN · ' + kn('mouseSpecial') + ' / ' + kn('special') + '  ' + c.chain.toFixed(1)
+        : c.glint > 0
+          ? 'BLADE FLASH · Swift / Break'
+          : c.execute
+            ? 'EXECUTE · ' + kn('mouseSpecial') + ' / ' + kn('special')
+            : c.crouch
+              ? 'STEALTH'
+              : ''
+    $('prompt').classList.toggle('signal', !!context)
+    if (context) $('prompt').textContent = context
     $('damage').style.opacity = h.flash * 0.54
   }
 }

@@ -790,3 +790,103 @@ kbd {
     overflow: auto;
   }
 }
+#fieldKit {
+  position: absolute;
+  right: 3.5%;
+  bottom: calc(5% + 80px);
+  font: 13px Label;
+  letter-spacing: 0.085em;
+  text-align: right;
+  color: #c0ebe1;
+  text-shadow: 1px 2px 3px black;
+  background: linear-gradient(90deg, transparent, #071215cc);
+  padding: 7px 10px;
+  line-height: 1.6;
+}
+#refill {
+  display: inline-block;
+  vertical-align: middle;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: conic-gradient(#89efde var(--charge), #453a31 0);
+  mask: radial-gradient(circle, transparent 48%, black 52%);
+}
+#prompt.signal {
+  color: #fff3d2;
+  letter-spacing: 0.15em;
+  background: linear-gradient(96deg, transparent, #8a1010ee 22% 79%, transparent);
+  animation: flare 0.3s ease-out;
+}
+@keyframes flare {
+  from {
+    filter: brightness(3);
+    letter-spacing: 0.23em;
+  }
+}
+.tabs {
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+.tabs button {
+  white-space: nowrap;
+}
+#arts {
+  gap: 9px;
+}
+#arts span {
+  font-size: 13px;
+}
+#arts kbd {
+  font-size: 12px;
+}
+#calibration {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) 1.4fr;
+  gap: 1rem;
+}
+#calibration canvas {
+  width: 100%;
+  position: sticky;
+  top: 0;
+  background: radial-gradient(#334045, #091012);
+}
+#calibration textarea {
+  width: 100%;
+  height: 140px;
+  color: #d2eadb;
+  background: #080e11;
+}
+#calibration input {
+  max-width: 100%;
+  color: #ecd7b4;
+  background: #172026;
+  border: 1px solid #92784b;
+  padding: 5px;
+}
+#calibration input[type='number'] {
+  width: 95px;
+}
+#calibration label {
+  display: flex;
+  justify-content: space-between;
+  margin: 0.25rem 0;
+}
+#calibration select {
+  max-width: 100%;
+}
+#fps {
+  max-width: 80vw;
+}
+@media (max-width: 1100px) {
+  #arts span:nth-last-child(-n + 3) {
+    display: none;
+  }
+  #fieldKit {
+    font-size: 11px;
+  }
+  .tabs button {
+    padding: 8px;
+  }
+}

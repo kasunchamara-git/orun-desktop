@@ -21,7 +21,56 @@ async function optional(path, load, fallback = null) {
     return fallback
   }
 }
-const decoder = new GLTFLoader()
+import { DRACOLoader } from '../vendor/loaders/DRACOLoader.js'
+import { KTX2Loader } from '../vendor/loaders/KTX2Loader.js'
+import { MeshoptDecoder } from '../vendor/libs/meshopt_decoder.module.js'
+const draco = new DRACOLoader().setDecoderPath('./vendor/libs/draco/gltf/').setWorkerLimit(2)
+const basis = new KTX2Loader().setTranscoderPath('./vendor/libs/basis/').setWorkerLimit(2)
+export const decoder = new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder)
+export function initCodecs(renderer) {
+  basis.detectSupport(renderer)
+  decoder.setKTX2Loader(basis)
+}
+export function closeCodecs() {
+  draco.dispose()
+  basis.dispose()
+}
+export const rainTime = { value: 0 },
+  rainForce = { value: 1 }
+let limit = 2048
+export function setCap(n) {
+  limit = n
+}
+export function disposeMaps(t) {
+  t.dispose()
+  t.image?.close?.()
+}
+export async function decodeMap(bytes, color, ktx, cap = limit) {
+  if (ktx) {
+    const tex = await new Promise((ok, bad) => basis.parse(bytes, ok, bad))
+    while (Math.max(tex.image.width, tex.image.height) > cap && tex.mipmaps.length > 1) {
+      tex.mipmaps.shift()
+      tex.image = { width: tex.mipmaps[0].width, height: tex.mipmaps[0].height }
+    }
+    if (Math.max(tex.image.width, tex.image.height) > cap) {
+      tex.dispose()
+      throw Error('KTX2 needs mip levels')
+    }
+    return configure(tex, color)
+  }
+  let bm = await createImageBitmap(bytes, { imageOrientation: 'flipY' })
+  const ratio = cap / Math.max(bm.width, bm.height)
+  if (ratio < 1) {
+    const resized = await createImageBitmap(bm, {
+      resizeWidth: Math.max(1, Math.round(bm.width * ratio)),
+      resizeHeight: Math.max(1, Math.round(bm.height * ratio)),
+      resizeQuality: 'high',
+    })
+    bm.close()
+    bm = resized
+  }
+  return configure(new T.Texture(bm), color)
+}
 async function model(path) {
   const a = await decoder.parseAsync(await get(path), new URL('.', url(path)).href)
   return a
@@ -34,17 +83,12 @@ function configure(t, color = false) {
   return t
 }
 async function texture(path, color) {
-  const bytes = await get(path, 'blob')
-  const bm = await createImageBitmap(bytes, {
-    imageOrientation: 'flipY',
-    resizeWidth: 1024,
-    resizeQuality: 'high',
-  })
-  return configure(new T.Texture(bm), color)
+  const ktx = /\.ktx2$/i.test(path)
+  return decodeMap(await get(path, ktx ? 'arrayBuffer' : 'blob'), color, ktx)
 }
 // Seamless multi-octave height fields supply all missing PBR channels.
 function synth(key) {
-  const n = 512,
+  const n = 1024,
     rand = rng(key.length * 811 + key.charCodeAt(0)),
     field = new Float32Array(n * n)
   const arrays = Array.from({ length: 4 }, () => new Uint8Array(n * n * 4))
@@ -110,12 +154,13 @@ async function surface(key, info) {
 export async function loadAssets(progress) {
   const manifest = await get('manifest.json', 'json')
   let finished = 0
-  const jobs = []
+  const jobs = [],
+    later = []
   const assets = { manifest, props: {}, rigs: {}, motions: {}, maps: {} }
-  const queue = (fn) =>
-    jobs.push(async () => {
+  const queue = (fn, delay = false) =>
+    (delay ? later : jobs).push(async () => {
       await fn()
-      progress(++finished / jobs.length)
+      if (!delay) progress(++finished / jobs.length)
     })
   for (const k of ['routes', 'legend', 'orun'])
     queue(
@@ -143,7 +188,7 @@ export async function loadAssets(progress) {
         }
       })
       assets.props[key] = { parts, scale: m.scale || 1, surface: m.surface }
-    })
+    }, !['fern', 'idol'].includes(key))
   for (const key of new Set([
     ...Object.keys(manifest.surfaces),
     'stone',
@@ -170,13 +215,13 @@ export async function loadAssets(progress) {
         base: original,
         info: hasSkeleton ? info : { profile: 'orun' },
       }
-    })
+    }, !['Kesara', 'Tavi', 'Vey'].includes(key))
   for (const [key, entry] of Object.entries(manifest.motions || {}))
     queue(async () => {
       const a = await optional(entry.file, model)
       const clip = a?.animations.find((c) => c.name === entry.clip) || a?.animations[0]
       if (clip) assets.motions[key] = { clip, scene: a.scene }
-    })
+    }, true)
   queue(async () => {
     assets.sky = await optional(manifest.sky, async (path) => {
       const d = new HDRLoader().parse(await get(path))
@@ -204,6 +249,9 @@ export async function loadAssets(progress) {
       while (index < jobs.length) await jobs[index++]()
     }),
   )
+  assets.finish = async () => {
+    for (const job of later) await job()
+  }
   return assets
 }
 // World-aligned wet patches span tile seams and flatten normal ripples in pooled water.
@@ -245,6 +293,8 @@ export function surfaces(a) {
     if (['paving', 'stone', 'wood', 'mud'].includes(key)) {
       m.onBeforeCompile = (s) => {
         s.uniforms.wet = wet
+        s.uniforms.clock = rainTime
+        s.uniforms.rainForce = rainForce
         s.vertexShader =
           'varying vec3 groundP;\n' +
           s.vertexShader.replace(
@@ -258,7 +308,7 @@ export function surfaces(a) {
      #include <project_vertex>`,
           )
         s.fragmentShader =
-          'uniform float wet; varying vec3 groundP;\n' +
+          'uniform float wet,clock,rainForce; varying vec3 groundP;\n' +
           s.fragmentShader
             .replace(
               '#include <roughnessmap_fragment>',
@@ -274,7 +324,12 @@ export function surfaces(a) {
               `
       vec3 baseN=normal;
       #include <normal_fragment_maps>
-      normal=normalize(mix(normal,baseN,.84*pool));`,
+      vec2 cell=q*2.7;
+vec2 radial=fract(cell)-.5;
+float phase=fract(clock*1.72+fract(sin(dot(floor(cell),vec2(42.1,19.7)))*431.));
+float radius=length(radial);
+float ripple=sin(85.*(radius-phase*.52))*exp(-19.*abs(radius-phase*.52))*(1.-phase);
+normal=normalize(mix(normal,baseN,.84*pool)+mat3(viewMatrix)*vec3(radial.x,0.,radial.y)*ripple*.6*pool*rainForce*wet);`,
             )
       }
     }
@@ -283,6 +338,36 @@ export function surfaces(a) {
   }
   return {
     mat,
+    // Reuse texture objects so shared materials and fallback robes stay bound.
+    async resize(cap) {
+      const generation = (this.generation = (this.generation || 0) + 1)
+      for (const [key, info] of Object.entries(a.manifest.surfaces)) {
+        for (const [i, k] of ['albedo', 'normal', 'roughness', 'ao'].entries()) {
+          if (generation !== this.generation) return
+          if (!info[k] || !a.maps[key][i].image?.close) continue
+          const t = await optional(info[k], (f) => texture(f, i === 0))
+          if (!t) continue
+          if (generation !== this.generation) {
+            disposeMaps(t)
+            return
+          }
+          const old = a.maps[key][i]
+          old.dispose()
+          old.image.close()
+          old.image = t.image
+          old.needsUpdate = true
+        }
+      }
+    },
+    override(key, maps = {}) {
+      const original = a.maps[key]
+      for (const [id, m] of cache)
+        if (id.startsWith(key + ',')) {
+          for (const [i, k] of ['map', 'normalMap', 'roughnessMap', 'aoMap'].entries())
+            m[k] = maps[k] || original[i]
+          m.needsUpdate = true
+        }
+    },
     setWet(v) {
       wet.value = [0.68, 1, 1.57][v]
       for (const m of cache.values()) m.envMapIntensity = [0.64, 1, 1.65][v]

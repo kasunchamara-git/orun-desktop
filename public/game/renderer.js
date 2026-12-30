@@ -1,3 +1,4 @@
+import { biome } from './biomes.js'
 import * as T from 'three'
 import { FXAAShader } from '../vendor/shaders/FXAAShader.js'
 import { V } from './core.js'
@@ -15,7 +16,7 @@ const finalShader =
   `
 uniform sampler2D glowTex;
 uniform bool bloom,vignette,aa;
-uniform float hit;
+uniform float hit,pulse,clock,ink;
 void main(){
  vec2 uv=vUv;
  vec3 col=aa?ApplyFXAA(tDiffuse,resolution,uv).rgb:texture2D(tDiffuse,uv).rgb;
@@ -24,6 +25,13 @@ void main(){
  vec2 d=(uv-.5)*hit*.024;
  col.r=mix(col.r,texture2D(tDiffuse,uv+d).r,.72);
  col.b=mix(col.b,texture2D(tDiffuse,uv-d).b,.72);}
+ if(pulse>.01){
+ vec3 zoom=vec3(0.);
+ for(int i=1;i<6;i++)zoom+=texture2D(tDiffuse,uv+(.5-uv)*pulse*float(i)*.012).rgb;
+ col=mix(col,zoom*.2,pulse*.58);
+ }
+ if(ink>0.)col=mix(col,vec3(dot(col,vec3(.3,.59,.11)))*vec3(.38,1.,1.15),.56*min(1.,ink*3.));
+ col*=.98+.04*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+clock)*43758.5);
  if(vignette)col*=1.-.52*smoothstep(.14,.75,length(uv-.5));
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
@@ -52,17 +60,17 @@ export class Renderer {
     this.scene = new T.Scene()
     this.cam = new T.PerspectiveCamera(57, 1, 0.064, 315)
     const scene = this.scene
-    scene.background = new T.Color(0x506778)
-    scene.fog = new T.FogExp2(0x506778, 0.024)
+    scene.background = new T.Color(0x101920)
+    scene.fog = new T.FogExp2(0x101920, 0.024)
     scene.environment = sky
     scene.environmentIntensity = 0.35
-    const sun = (this.sun = new T.DirectionalLight(0x9dcaff, 2.35))
+    const sun = (this.sun = new T.DirectionalLight(0x9dcaff, 1.82))
     sun.shadow.bias = -0.00034
     sun.shadow.normalBias = 0.032
     sun.shadow.radius = 2
     Object.assign(sun.shadow.camera, { top: 21, bottom: -21, left: -21, right: 21, near: 1, far: 88 })
     sun.shadow.camera.updateProjectionMatrix()
-    scene.add(sun, sun.target, new T.HemisphereLight(0xa6c8e5, 0x514749, 1.11))
+    scene.add(sun, sun.target, new T.HemisphereLight(0xa6c8e5, 0x514749, 0.58))
     this.rim = new T.PointLight(0x8cd2ff, 8, 6, 1.8)
     scene.add(this.rim)
     const hdr = r.extensions.has('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType
@@ -89,6 +97,9 @@ export class Renderer {
         tDiffuse: this.base.texture,
         glowTex: this.y.texture,
         hit: 0,
+        pulse: 0,
+        clock: 0,
+        ink: 0,
         resolution: new T.Vector2(),
         bloom: true,
         vignette: true,
@@ -128,7 +139,14 @@ export class Renderer {
       sun.shadow.mapSize.setScalar(s.shadows)
     }
   }
-  render(p, hit) {
+  render(p, hit, pulse = 0, ink = 0) {
+    const area = biome(p.z)
+    this.scene.background.lerp(new T.Color(area.fog), 0.055)
+    this.scene.fog.color.copy(this.scene.background)
+    this.scene.fog.density += (area.density * (this.cfg.fog ? 1 : 0.81) - this.scene.fog.density) * 0.055
+    this.mix.uniforms.pulse.value = pulse
+    this.mix.uniforms.clock.value = performance.now() * 0.001
+    this.mix.uniforms.ink.value = ink
     const { r, cam, scene, sun, copy, quad } = this
     sun.position.copy(p).add(V(-18, 32, -18))
     sun.target.position.copy(p)
@@ -136,6 +154,7 @@ export class Renderer {
     r.setRenderTarget(this.base)
     r.render(scene, cam)
     this.totalCalls = r.info.render.calls
+    this.triangles = r.info.render.triangles
     if (this.cfg.bloom) {
       const bg = scene.background
       scene.background = this.black

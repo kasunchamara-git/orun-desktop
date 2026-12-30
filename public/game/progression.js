@@ -1,12 +1,13 @@
 import { read, store, at, dist, angle, nearest } from './core.js'
-export const resources = ['Blackstone Shards', 'Sha-Chi Amber', 'Ancient Seals']
+export const resources = ['Blackstone Shards', 'Sha-Chi Amber', 'Ancient Seals', 'Remnant Dust']
 export const prices = [
   [2, 1, 0],
-  [3, 2, 1],
-  [5, 3, 2],
+  [3, 2, 1, 2],
+  [5, 3, 2, 4],
 ]
 export const blank = () => ({
   chapter: 0,
+  open: [],
   checkpoint: 0,
   shrines: [0],
   kills: [],
@@ -15,7 +16,17 @@ export const blank = () => ({
   treasures: [],
   missions: [],
   levels: [0, 0, 0, 0],
-  bag: [0, 0, 0],
+  bag: [0, 0, 0, 0],
+  traced: [],
+  waves: {},
+  earned: [],
+  charms: [],
+  slots: 1,
+  capacity: 0,
+  potency: 0,
+  nodes: [0, 0, 0, 0],
+  edges: [0, 1],
+  medicines: [0, 1],
   weapon: 0,
   ends: [],
   ending: '',
@@ -28,6 +39,7 @@ export class Journey {
   constructor(pr) {
     this.pr = pr
     this.data = { ...blank(), ...read('journey', {}) }
+    this.data.bag[3] ??= 0
     this.quests = []
     this.broken = new Set()
     this.posts = []
@@ -99,7 +111,7 @@ export class Journey {
           b = at(line[j]),
           length = dist(a, b),
           heading = angle(b, a)
-        for (let m = 22; m < length - 11; m += k === 0 ? 36 : 72) {
+        for (let m = 6; m < length; m += k === 0 ? 12 : 17) {
           const p = a.clone().lerp(b, m / length)
           if (Math.abs(p.z) < 30 || dist(p, at(d.sites[95])) < 82) continue
           this.posts.push({ pos: pr.point(p.x, p.z), heading, n: index++, main: k === 0 })
@@ -111,8 +123,9 @@ export class Journey {
         side = i % 2 ? -1 : 1
       const hunt = {
         id: i * 2,
-        pos: pr.point(x + side * 28, z + 8),
+        pos: pr.point(x + side * (29 + (i % 4) * 4), z + 8 + 7 * Math.sin(i)),
         type: 'hunt',
+        clue: pr.point(x + side * 8, z + 5),
         name: [
           'The ember hound',
           'An empty kiln',
@@ -128,8 +141,8 @@ export class Journey {
       }
       const ambush = {
         id: i * 2 + 1,
-        pos: pr.point(x - side * 25, z - 9),
-        type: 'ambush',
+        pos: pr.point(x - side * (26 + (i % 3) * 6), z - 9 + 7 * Math.cos(i)),
+        type: i % 2 ? 'duel' : 'ambush',
         name: [
           'Knives at the well',
           'Broken porcelain',
@@ -146,7 +159,13 @@ export class Journey {
       this.quests.push(hunt, ambush)
       this.quests.push(
         { id: i * 3, pos: pr.point(x + side * 21, z + 16), type: 'chest', name: 'Hunter’s coffer' },
-        { id: i * 3 + 1, pos: pr.point(x - side * 21, z - 16), type: 'chest', name: 'Sealed offering' },
+        {
+          id: i * 3 + 1,
+          gate: i % 3,
+          pos: pr.point(x - side * 21, z - 16),
+          type: 'chest',
+          name: 'Sealed offering',
+        },
       )
       const [sx, sz] = d.shrines[i]
       this.quests.push({
@@ -195,8 +214,24 @@ export class Journey {
     this.save()
   }
   award(items) {
-    this.data.bag = this.data.bag.map((v, i) => v + items[i])
+    this.data.bag = this.data.bag.map((v, i) => v + (items[i] || 0))
     this.save()
+  }
+  earn(i) {
+    if (!this.data.earned.includes(i)) this.data.earned.push(i)
+  }
+  train(k) {
+    const d = this.data,
+      node = k.startsWith('node'),
+      i = Number(k.slice(4))
+    const level = node ? d.nodes[i] : d[k],
+      max = node ? 2 : k === 'slots' ? 6 : 4
+    if (level >= max || !Number.isFinite(level)) return
+    const price = [2, 2, level > 1 ? 1 : 0, 3 + level]
+    if (price.some((v, i) => v > d.bag[i])) return
+    if (node) d.nodes[i]++
+    else d[k]++
+    this.award(price.map((v) => -v))
   }
   upgrade(i) {
     const d = this.data,
@@ -210,19 +245,21 @@ export class Journey {
     if (this.data.treasures.includes(q.id)) return
     this.data.treasures.push(q.id)
     const reward = q.id % 3 === 2 ? [2, 1, 0] : [3, 2, 1]
-    this.award(reward)
+    this.earn(q.id % 6)
+    this.award([...reward, 2])
     return reward
   }
   victory(rec) {
     if (rec.side !== undefined) {
       if (!this.data.missions.includes(rec.side)) {
         this.data.missions.push(rec.side)
-        this.award([3, 2, 1])
+        this.earn((rec.side + 1) % 6)
+        this.award([3, 2, 1, 4])
       }
     } else if (!this.data.kills.includes(rec.id)) {
       this.data.kills.push(rec.id)
       if (rec.story) this.data.chapter++
-      this.award(rec.story ? [2, 1, 1] : [1, 1, 0])
+      this.award(rec.story ? [2, 1, 1, 5] : [1, 1, 0, 2])
     }
   }
 }

@@ -1,6 +1,6 @@
 # Orun · The Debt of Rain
 
-**Desktop Web 0.5** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
+**Desktop Web 0.6** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
 
 ![Loom Village](Preview/Loom-Village.jpg)
 
@@ -54,21 +54,25 @@ Watch the shrinking ring and the instruction above the enemy. A gold attack can 
 | Move and look | W A S D, mouse |
 | Swift chain | Left click or J, up to four attacks |
 | Deflect and guard | Right click or K. Tap to deflect, hold to guard |
-| Breaker chain | Shift + right click, B, or right click after a landed cut |
+| Breaker chain | B or right click in recovery after a landed cut |
 | Surge or finisher | Middle click or L |
 | Weapon | Wheel, 1–4 or bracket keys |
-| Dodge | Space with a direction, or left Shift and movement. Space alone backsteps |
+| Dodge | Space with a direction. Space alone backsteps |
 | Lock and release | F |
 | Change target | Tab or a horizontal mouse flick when locked among several targets |
-| Crimson Crescent | Q, five-second cooldown |
-| Shadow Strike | E, eight-second cooldown, requires a visible nearby target |
-| Thunderfire infusion | R, seven seconds of added damage, thirteen-second cooldown |
+| Sprint outside combat | Hold left Shift |
+| Stealth / Mind’s Eye | C / V |
+| Phantom Edges | Q and E, R cycles pairs. Equip individual tools in Arsenal |
+| Rain-Dew / Warm Lotus | Z / X. Swap medicines in Arsenal |
+| Crimson Crescent | U, five-second cooldown |
+| Shadow Strike | H, eight-second cooldown, requires a visible nearby target |
+| Thunderfire infusion | Y, seven seconds of added damage, thirteen-second cooldown |
 | Talk, open chest or rest | G |
 | Road travel | T, tap again or steer to cancel |
 | Journal, map or Arsenal | N, M or I |
 | Pause and settings | Esc. Escape also releases browser capture |
 
-Left clicks build Essence without spending Sha-Chi. Guard drains Sha-Chi. Each breaker costs 14. Switching replenishes 22 with a short recovery interval. A surge costs 55 Essence. A finisher takes priority and is free. The standard timing window is 150 ms. Master uses 92 ms and Forgiving uses 210 ms. Change timing under **Combat & Camera**. The selected story difficulty is separate.
+Left clicks build Essence without spending Sha-Chi. Guard drains Sha-Chi. Each breaker costs 14. Switching fully replenishes Sha-Chi every 4.5 seconds. Switch during Swift for a connecting strike. A surge costs 55 Essence. A finisher takes priority and is free. The standard timing window is 150 ms. Master uses 92 ms and Forgiving uses 210 ms. Change timing under **Combat & Camera**. The selected story difficulty is separate.
 
 | Weapon | Strength | Surge |
 | --- | --- | --- |
@@ -77,20 +81,28 @@ Left clicks build Essence without spending Sha-Chi. Guard drains Sha-Chi. Each b
 | 3 · Moon Odachi | Wide, heavy posture damage | Mountain cleaver sweeps a wide area |
 | 4 · Spirit Spear | Reach, spinning fourth strike and breaker | Dragon wheel controls a crowd |
 
+## Timing and recovery
+
+Gold can be guarded. Tap Deflect just before blue hits or perfectly dodge red for a Ghost-Step. Black smoke drains all Sha-Chi through guard and parry. Dodge or switch before impact. Your blade glints for 220 ms after a second or third Swift hit or Breaker. Tap Swift or Deflect during the glint to cash it in. Imminent parries have priority. Light attacks can be canceled with a dodge or parry. Heavy swings commit.
+
+Approach a regular enemy from behind while undetected or shatter a guard, then use middle click or L. Repeat within 800 ms if a second target is nearby. Executions replenish Sha-Chi and give one of six Sparks. Rest at a bell to replenish both medicine slots and Sparks. A bell also restores vitality.
+
+The 0.5 handbook and original screenshots document the earlier release. Use this README for the current controls.
+
 ## The province
 
-The 10 × 10 km map has 100 named places, 20 connected roads, 10 river crossings, 50 local patrols, 10 ordered story encounters, 30 shrine checkpoints and 20 lost memories. Each of the ten main areas also has a monster hunt, an ambush shrine and three chests. Approach a red shrine to trigger its side fight. The Journal tracks hunts and ambushes. Seek the floating gold marks for treasure and memories.
+The 10 × 10 km map has 100 named places, 20 connected roads, 10 river crossings, 50 local patrols, 10 ordered story encounters, 30 shrine checkpoints and 20 lost memories. Each region along the story road has a hunt, a three-wave shrine or a duel, and three chests including a gated vault. Track the clue in the Journal, use V near it, then follow the scent. Use a Grapple, Bashpole or Flaming Mane as specified in the vault entry.
 
 - Click a location on the map to pin it. Use **Clear pin** to return to the story target. Travel to a lit shrine outside combat by selecting its jade marker and **Travel to shrine**. Windstep follows the roads. Steer manually around obstacles on the last stretch to a remote pin.
-- Approach a new shrine after clearing nearby enemies to set your checkpoint. You can rest again with G. A gold memory adds three maximum vitality. Discover field notes by visiting sites, then hover on the map.
-- The Arsenal spends shards, amber and seals on four tiers per weapon. Check the displayed cost before tempering. The fourth and eighth seals award a choice of permanent gifts for that journey.
+- Approach a new shrine after clearing nearby enemies to set your checkpoint. You can rest again with G. A blue Memory Flower adds three maximum vitality. Discover field notes by visiting sites, then hover on the map.
+- The Arsenal spends shards, amber, dust and seals on four tiers per weapon. Check the displayed cost before tempering. The fourth and eighth seals award a choice of permanent gifts for that journey.
 - Two endings, free roam and an endless trial are available at the end of the road. Starting a new journey replaces your campaign progress. Endings and the record remain.
 - Progress, options and bindings are kept under the browser's local storage keys beginning with orun5/. Continue starts from a shrine. Use the same browser profile, host and port. Clearing site data may erase progress. The earlier Godot save format is separate.
 
 ## What is included
 
 - **public** is the entire deployable game. Everything is served from the same origin in the supplied build.
-- **Preview** contains two direct renders of the game world without the HUD. **Story** contains the atlas and expanded narrative. **References** contains 36 individual character views from the design process.
+- **Preview** contains two direct renders of the game world without the HUD. **Story** contains the atlas and expanded narrative. **References** contains individual character views from the design process.
 - [ASSETS.md](ASSETS.md) explains model overrides, clip mapping, texture channels and optional generators. [PUBLISH.md](PUBLISH.md) covers GitHub, Cloudflare Pages and Vercel. The [credits](public/assets/notices/credits.txt) identify the source assets.
 - **tools** and **checks** contain the server, dependency validation and automated tests. **Workshop** contains optional offline model and terrain source tools.
 
@@ -98,7 +110,7 @@ The 10 × 10 km map has 100 named places, 20 connected roads, 10 river crossings
 
 The campaign uses a streamed terrain grid, repeated modular buildings and props, a limited light pool and a stylized set of eight rigged characters. The concept art is more realistic than the in-game meshes. Story scenes use text and choice cards. Wet highlights use the environment map and local lighting. The game has no online account service. It runs in a desktop WebGL2 browser.
 
-Start with Medium. On integrated graphics, try Low, turn shadows off, and reduce render scale and rain if necessary. Check **Graphics → FPS & frame time** in your own browser. The asset set is roughly 95 MiB before HTTP compression. The first visit can take time on a slower link. The 3 × 3 terrain window streams as you travel. Meshes and material textures are fetched during startup.
+Start with Medium. On integrated graphics, try Low, turn shadows off, and reduce render scale and rain if necessary. Check **Graphics → FPS & frame time** in your own browser. The asset set is roughly 95 MiB before HTTP compression. The first visit can take time on a slower link. The 3 × 3 terrain window streams as you travel. Core assets load first, followed by background rigs and props. Optional regional packs load separately. See [Desktop and asset packs](PACKS.md) for the Electron launch command, budget model, calibration workflow and limits.
 
 ## Run checks
 

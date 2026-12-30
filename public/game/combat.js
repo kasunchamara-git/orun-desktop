@@ -1,3 +1,5 @@
+import { edge, utilities } from './edges.js'
+import { phrase, telegraph, signature, stepHazards } from './bosses.js'
 import { arts, cast, waveStep } from './arts.js'
 import { V, dir, angle, delta, dist, clamp, nearest } from './core.js'
 import { weapons, stats } from './weapon.js'
@@ -44,7 +46,7 @@ const types = {
     clips: ['Sword_Attack', 'Sword_Dash', 'Sword_Regular_B'],
   },
 }
-const cueColor = { b: 0x229eff, r: 0xff190a, n: 0xffd899 }
+const cueColor = { d: 0x351144, b: 0x229eff, r: 0xff190a, n: 0xffd899 }
 const windows = [0.092, 0.15, 0.21]
 export class Combat {
   constructor(game) {
@@ -81,7 +83,23 @@ export class Combat {
     this.breakStep = 0
     this.switchCd = 0
     this.essence = 30 * this.j.data.boons.filter((i) => i === 1).length
-    this.guard = 100
+    this.rest()
+    Object.assign(this, {
+      crouch: false,
+      eye: 0,
+      eyeCd: 0,
+      tonic: 0,
+      glint: 0,
+      chain: 0,
+      chainTarget: null,
+      hazards: [],
+      pulse: 0,
+      swapWard: 0,
+      holdSwift: 0,
+      parries: 0,
+      parryTime: 0,
+      foot: 0,
+    })
     this.hp = this.maxHP
     this.infusion = 0
     this.downed = false
@@ -89,12 +107,39 @@ export class Combat {
     this.hero.equip(this.j.data.weapon, this.j.data.levels[this.j.data.weapon])
     this.hero.play('Sword_Idle')
   }
+  get maxGuard() {
+    return 100 + this.j.data.capacity * 10
+  }
+  rest() {
+    this.guard = this.maxGuard
+    this.sparks = 6
+    this.meds = [3, 3]
+  }
+  charm(i) {
+    return this.j.data.charms.includes(i)
+  }
+  get execute() {
+    const p = this.hero.pos
+    return nearest(
+      p,
+      this.enemies.filter(
+        (e) =>
+          (e.state === 'broken' ||
+            (!e.alert && !e.rec.story && Math.abs(delta(angle(e.pos, p) - e.facing)) > 2)) &&
+          dist(p, e.pos) < 3.86 &&
+          this.world.sight(p, e.pos),
+      ),
+      3.86,
+    )
+  }
   get maxHP() {
     return 100 + 3 * this.j.data.memories.length + 25 * this.j.data.boons.filter((n) => n === 2).length
   }
   get weapon() {
     const i = this.j.data.weapon
-    return stats(i, this.j.data.levels[i])
+    const w = stats(i, this.j.data.levels[i])
+    w.break *= 1 + 0.1 * this.j.data.nodes[i]
+    return w
   }
   get window() {
     return windows[this.game.cfg.timing]
@@ -119,14 +164,24 @@ export class Combat {
     this.game.note(s, ms)
   }
   spawn(rec, trial = 0) {
-    const t = types[rec.type],
+    const archer = rec.archer || (!rec.story && rec.type === 'swift' && rec.id % 3 === 0)
+    const t = { ...types[rec.type] },
       factor = [0.76, 1, 1.22][this.j.data.difficulty]
+    if (archer) t.range = 13
+    if (rec.story && [2, 3, 8].includes(rec.id)) t.approach = 7
     const p = rec.pos
     const e = new Actor(this.game.scene, this.game.assets, rec.model, p, t.scale + (rec.story ? 0.055 : 0))
     const boost =
       (rec.story ? 1.43 + rec.id * 0.123 : rec.side !== undefined ? 1.25 : 1) * (1 + trial * 0.15)
     Object.assign(e, {
       rec,
+      archer,
+      armored: rec.type === 'heavy',
+      string: '',
+      phrases: 0,
+      burn: 0,
+      bleed: 0,
+
       t,
       hpMax: Math.ceil(t.hp * boost * factor),
       maxGuard: Math.ceil(t.guard * Math.sqrt(boost) * factor),
@@ -138,11 +193,12 @@ export class Combat {
       breath: 0,
       phase: 0,
     })
+    if (archer) e.rec.name = 'Bell archer'
     e.hp = e.hpMax
     e.guard = e.maxGuard
     e.equip(t.weapon, rec.story ? 2 : 0)
     if (rec.type === 'beast') e.weapons.forEach((s) => (s.visible = false))
-    e.facing = angle(e.pos, this.hero.pos)
+    e.facing = rec.story ? angle(e.pos, this.hero.pos) : Math.PI
     this.live.push(e)
     return e
   }
@@ -170,16 +226,25 @@ export class Combat {
       if (q.type === 'chest' || this.j.data.missions.includes(q.id) || dist(q.pos, p) > 13) continue
       if (this.live.some((e) => e.rec.side === q.id)) continue
       this.game.course = []
-      this.note((q.type === 'hunt' ? 'HUNT    /    ' : 'AMBUSH    /    ') + q.name, 2300)
-      for (let k = 0; k < (q.type === 'hunt' ? 1 : 2); k++) {
+      if (q.clue && !this.j.data.traced.includes(q.id)) {
+        this.note('Read the roadside scent with Mind’s Eye')
+        continue
+      }
+      const wave = this.j.data.waves[q.id] || 0
+      this.note(
+        q.type.toUpperCase() + ' / ' + q.name + (q.type === 'ambush' ? ' · ' + (wave + 1) + '/3' : ''),
+        2300,
+      )
+      for (let k = 0; k < (q.type === 'ambush' ? (wave === 2 ? 3 : 2) : 1); k++) {
         const rec = {
           side: q.id,
           pos: q.pos.clone(),
           name: q.name,
-          type: q.type === 'hunt' ? 'beast' : k ? 'swift' : 'elite',
+          type: q.type === 'hunt' ? 'beast' : k ? 'swift' : q.type === 'duel' ? 'elite' : 'heavy',
+          archer: k === 1 && wave !== 1,
           model: q.type === 'hunt' ? (q.id % 4 ? 'Thorn' : 'Rahu') : k ? 'Nila' : 'Vey',
         }
-        rec.pos.z += k * 2.35
+        rec.pos.z += (k + 1) * 2.35
         rec.pos.y = this.world.height(rec.pos.x, rec.pos.z)
         const e = this.spawn(rec)
         e.alert = true
@@ -201,21 +266,30 @@ export class Combat {
   }
   switchWeapon(i) {
     if (i === this.j.data.weapon || this.cutscene > 0 || this.downed) return
-    if (this.move?.strike && this.move.time <= this.move.end) {
-      this.pendingWeapon = i
+    if (this.move && this.move.kind !== 'swift') {
+      this.buffer = { action: 'swap' + i, life: 0.18 }
       return
     }
+    const link =
+      this.move?.kind === 'swift' ||
+      (this.heavyWindow > 0 && this.combo > 0 && this.comboTime > 0 && !this.move)
+    if (link) {
+      this.move = null
+      this.buffer = null
+    }
+    this.swapWard = 0.26
     this.pendingWeapon = null
     this.combo = 0
     this.j.data.weapon = i
     this.hero.equip(i, this.j.data.levels[i])
     if (this.switchCd <= 0) {
-      this.guard = Math.min(100, this.guard + 22)
-      this.switchCd = 0.78
+      this.guard = this.maxGuard
+      this.switchCd = 4.5
     }
     this.j.save()
     this.game.sound.fx('brush')
     this.note(weapons[i].name, 980)
+    if (link) this.request('switch')
   }
   defend(down, shift) {
     if (!down) {
@@ -228,14 +302,20 @@ export class Combat {
       (e) =>
         e.state === 'tell' && e.timer <= this.window + 0.02 && dist(e.pos, this.hero.pos) < e.t.range + 1.2,
     )
-    if (!timely && (shift || this.heavyWindow > 0)) {
+    if (!timely && this.glint > 0) {
+      this.request('perfect')
+      return
+    }
+    if (!timely && (shift || (this.heavyWindow > 0 && (!this.move || this.recovering)))) {
       if (this.move?.strike && this.move.kind === 'swift') {
-        this.buffer = { action: 'breaker', life: this.move.length - this.move.time + 0.08 }
+        this.buffer = { action: 'breaker', life: 0.18 }
       } else this.request('breaker')
       return
     }
-    if (this.recovering) {
+    if (this.move?.kind === 'swift') {
       this.move = null
+      this.combo = 0
+      this.heavyWindow = 0
       this.buffer = null
     }
     if (this.move) return
@@ -245,10 +325,36 @@ export class Combat {
     this.hero.play('Sword_Block', 1.49, true, true)
   }
   request(action) {
-    if (this.downed || this.cutscene > 0 || this.stun > 0) return
+    if (this.downed) return
+    if (action === 'special' && this.chain > 0 && this.chainTarget && !this.chainTarget.dead) {
+      if (!this.move?.landed) {
+        this.queuedChain = true
+        return
+      }
+      const next = this.chainTarget
+      this.chain = 0
+      this.chainTarget = null
+      this.fx.ghost(this.hero)
+      this.finisher(next, true)
+      return
+    }
+    if (this.cutscene > 0 || this.stun > 0) return
+    if (action.startsWith('swap')) return this.switchWeapon(+action.at(-1))
+    if (['eye', 'dew', 'lotus', 'crouch', 'cycleEdge'].includes(action)) return utilities(this, action)
+    if (action === 'swift' && this.glint > 0) action = 'perfect'
+    if (action === 'perfect') {
+      if (!this.glint || (this.move && !['swift', 'breaker'].includes(this.move.kind))) return
+      this.glint = 0
+      this.move = null
+      this.buffer = null
+    }
+    if (action === 'special' && this.execute && this.move?.kind === 'swift') this.move = null
     this.game.course = []
     if (action === 'dodge') {
-      if (this.dodgeCd > 0 || (this.move && !this.recovering)) return
+      if (this.dodgeCd > 0 || (this.move && this.move.kind !== 'swift')) {
+        this.buffer = { action, life: 0.18 }
+        return
+      }
       this.rmb = false
       this.shield = false
       this.protect = 0
@@ -263,15 +369,14 @@ export class Combat {
       return
     }
     if (this.move) {
-      if (this.move.length - this.move.time < 0.21) this.buffer = { action, life: 0.245 }
+      this.buffer = { action, life: 0.18 }
       return
     }
+    this.crouch = false
+    if (action === 'edgeA' || action === 'edgeB')
+      return edge(this, this.j.data.edges[action === 'edgeA' ? 0 : 1])
     if (action === 'special') {
-      const broken = nearest(
-        this.hero.pos,
-        this.enemies.filter((e) => e.state === 'broken'),
-        3.86,
-      )
+      const broken = this.execute
       if (broken) {
         this.finisher(broken)
         return
@@ -302,21 +407,34 @@ export class Combat {
     this.breakStep = heavy ? (step + 1) % 2 : 0
     this.combo = action === 'swift' ? (step + 1) % 4 : 0
     this.comboTime = 0.91
-    const length = burst ? 0.685 : heavy ? w.interval * 1.37 : w.interval * (step === 3 ? 1.24 : 1)
+    const enhanced = ['switch', 'perfect', 'draw'].includes(action)
+    const length = enhanced
+      ? 0.29
+      : burst
+        ? 0.685
+        : heavy
+          ? w.interval * 1.37
+          : w.interval * (step === 3 ? 1.24 : 1)
     let candidate = nearest(this.hero.pos, this.enemies, 3.500001)
     if (candidate && !this.world.sight(this.hero.pos, candidate.pos)) candidate = null
     if (candidate) this.hero.facing = angle(this.hero.pos, candidate.pos)
     else this.hero.facing = this.game.yaw
-    const clip = burst
-      ? ['Sword_Regular_C', 'Sword_Regular_Combo', 'Sword_Heavy_Combo', 'Sword_Attack'][i]
-      : heavy
-        ? step
-          ? 'Sword_Attack'
-          : 'Sword_Regular_C'
-        : w.clips[step]
+    const clip = enhanced
+      ? action === 'switch'
+        ? w.clips[2]
+        : 'Sword_Dash'
+      : burst
+        ? ['Sword_Regular_C', 'Sword_Regular_Combo', 'Sword_Heavy_Combo', 'Sword_Attack'][i]
+        : heavy
+          ? step
+            ? 'Sword_Attack'
+            : 'Sword_Regular_C'
+          : w.clips[step]
     this.hero.swing(clip, w.speed, length * 0.425)
     this.move = {
       kind: action,
+      enhanced,
+      tier: this.j.data.levels[i],
       time: 0,
       length,
       begin: length * 0.29,
@@ -333,6 +451,11 @@ export class Combat {
       bonus: this.counter > 0,
     }
     this.game.sound.fx('swing')
+    if (enhanced) {
+      this.note({ perfect: 'BLADE FLASH', switch: 'SWITCH STRIKE', draw: 'CRIMSON IAIDO' }[action])
+      this.fx.ring(this.hero.pos, w.color, w.reach, 0.27, this.hero.facing)
+    }
+    if (burst) this.pulse = 0.29
     if (burst) {
       this.inv = 0.45
       this.note(w.burst)
@@ -340,7 +463,25 @@ export class Combat {
       this.fx.burst(this.hero.pos, w.color, 36, 0.52)
     }
   }
-  finisher(e) {
+  finisher(e, chained = false) {
+    this.queuedChain = false
+    this.buffer = null
+    this.chainTarget = chained
+      ? null
+      : nearest(
+          e.pos,
+          this.enemies.filter((o) => o !== e && this.world.sight(e.pos, o.pos)),
+          5.5,
+        )
+    this.chain = this.chainTarget ? 0.8 : 0
+    this.pulse = 0.34
+    if (chained) {
+      const pos = e.pos.clone().addScaledVector(dir(angle(e.pos, this.hero.pos)), 1.2)
+      if (!this.world.hit(pos.x, pos.z)) {
+        this.hero.pos.copy(pos)
+        this.hero.pos.y = this.world.height(pos.x, pos.z)
+      }
+    }
     this.rmb = this.shield = false
     this.cutscene = 0.86
     this.inv = 1.01
@@ -381,7 +522,9 @@ export class Combat {
     this.hero.facing = angle(p, e.pos)
     this.inv = 0.51
     this.counter = 0.79
-    e.slow = 0.5
+    e.slow = this.charm(1) ? 0.7 : 0.5
+    e.armored = false
+    this.pulse = 0.31
     this.fx.ring(p, 0x28f7eb, 2.61, 0.32)
     this.essence = Math.min(100, this.essence + 17)
     this.move = null
@@ -402,7 +545,7 @@ export class Combat {
     e.breath = 2.9
     e.guard = Math.max(0, e.guard - posture)
     this.fx.burst(e.pos, color, heavy ? 53 : 19, heavy ? 0.79 : 0.34)
-    this.game.sound.fx('impact')
+    this.game.sound.fx('impact', e.pos)
     if (heavy) this.stop(58)
     if (e.hp === 0) {
       e.dead = true
@@ -420,7 +563,7 @@ export class Combat {
       e.cue.visible = false
       e.play('Hit_Knockback', 0.86, true, true)
       this.note('GUARD BROKEN    /    FINISH', 1470)
-      this.game.sound.fx('clang')
+      this.game.sound.fx('shatter', e.pos)
     } else if (e.hp < e.hpMax * 0.5 && e.rec.story && !e.phase) {
       e.phase = 1
       this.fx.ring(e.pos, 0xff261a, 2.85)
@@ -431,23 +574,83 @@ export class Combat {
       p = this.hero.pos,
       finish = a.kind === 'finisher',
       spin = i === 3 && (a.step === 3 || heavy)
-    const reach = burst ? [5, 4, 5.8, 6][i] : w.reach
+    const reach = a.kind === 'draw' ? 4.5 : burst ? [5, 4, 5.8, 6][i] : w.reach
     const inside = (q) =>
       dist(p, q) <= reach &&
       (burst || spin || Math.abs(delta(angle(p, q) - this.hero.facing)) < (heavy ? 1.98 : w.arc)) &&
       this.world.sight(p, q)
+    if (!a.triggered) {
+      a.triggered = true
+      if (i === 3 && a.tier >= 3 && burst)
+        for (const foe of this.enemies) {
+          const d = dist(p, foe.pos)
+          if (d < 10 && d > 2)
+            this.world.move(
+              foe.pos,
+              p
+                .clone()
+                .sub(foe.pos)
+                .multiplyScalar(1 - 2 / d),
+            )
+        }
+      if (i === 2 && a.tier >= 1 && (heavy || burst)) {
+        this.fx.ring(p, 0xe29041, 5)
+        for (const foe of this.enemies)
+          if (dist(p, foe.pos) < 5 && this.world.sight(p, foe.pos)) {
+            foe.armored = false
+            this.damage(foe, 6, 27, w.color)
+          }
+        if (a.tier === 3 && burst)
+          this.game.waves.push({
+            pos: p.clone(),
+            yaw: this.hero.facing,
+            life: 0.6,
+            power: 2,
+            hits: new Set(),
+          })
+      }
+    }
     for (const e of this.enemies) {
       if (a.hit.has(e)) continue
       if (finish) {
         if (e !== a.warp) continue
         a.hit.add(e)
         this.damage(e, e.hp + 1, 100, w.color, true)
+        a.landed = true
+        this.guard = this.maxGuard
+        this.sparks = Math.min(6, this.sparks + 1)
         this.stop(65)
+        if (this.queuedChain) this.request('special')
         continue
       }
       if (!inside(e.pos)) continue
       a.hit.add(e)
-      const bonus = (a.step === 3 ? 1.43 : 1) * (a.bonus ? (i === 0 ? 1.91 : 1.46) : 1)
+      if (heavy || burst) e.armored = false
+      else if (e.armored && Math.abs(delta(angle(e.pos, p) - e.facing)) < 1.4) {
+        this.game.sound.fx('clang', e.pos)
+        this.damage(e, 0, 5, w.color)
+        continue
+      }
+      if (!a.rewarded) {
+        a.rewarded = true
+        if (heavy || (a.kind === 'swift' && [1, 2].includes(a.step))) this.glint = 0.22
+        if (a.kind === 'perfect') {
+          this.essence = Math.min(100, this.essence + 22)
+          this.fx.burst(e.pos, 0xffffff, 82, 0.84)
+        }
+        if (a.bonus && i === 0 && a.tier >= 1) this.hp = Math.min(this.maxHP, this.hp + 10)
+      }
+      if (i === 1 && a.tier >= 2 && a.step === 2 && !a.echo) {
+        a.echo = true
+        this.fx.ghost(this.hero)
+        this.fx.line(p, e.pos, w.color, 0.23)
+        this.damage(e, w.damage, 18, w.color)
+      }
+      if (i === 1 && a.tier >= 1) e.bleed = Math.min(5, e.bleed + 1)
+      const bonus =
+        (a.enhanced ? (a.kind === 'switch' ? 1.45 : 2.2) : 1) *
+        (a.step === 3 ? 1.43 : 1) *
+        (a.bonus ? (i === 0 ? 1.91 : 1.46) : 1)
       const flame = this.infusion > 0
       const power =
         (burst ? [3.7, 5.3, 3.35, 3.85][i] : heavy ? 1.45 : 1) * w.damage * bonus +
@@ -455,12 +658,17 @@ export class Combat {
       this.damage(
         e,
         power / cuts,
-        (w.break * (burst ? 2.7 : heavy ? 2.38 : 1) * bonus) / cuts,
+        (w.break *
+          (a.kind === 'switch' && this.charm(2) ? 1.25 : 1) *
+          (a.kind === 'perfect' ? 2 : 1) *
+          (burst ? 2.7 : heavy ? 2.38 : 1) *
+          bonus) /
+          cuts,
         flame ? 0xff7332 : w.color,
         (heavy || burst || a.step === 3) && a.beat === cuts - 1,
       )
       if (!burst) {
-        this.essence = Math.min(100, this.essence + w.essence / cuts)
+        this.essence = Math.min(100, this.essence + (w.essence * (this.charm(3) ? 1.15 : 1)) / cuts)
         this.streakTime = 2.4
         this.streak++
         this.j.data.record = Math.max(this.streak, this.j.data.record)
@@ -482,19 +690,28 @@ export class Combat {
       obj.group.visible = false
       this.j.broken.add(obj.key)
       this.fx.burst(obj.pos, 0xe19742, 53, 0.34)
-      this.game.sound.fx('impact')
+      this.game.sound.fx('impact', obj.pos)
       this.essence = Math.min(100, this.essence + 7)
-      this.guard = Math.min(100, this.guard + 9)
+      this.guard = Math.min(this.maxGuard, this.guard + 9)
       this.note('Supply cache    /    +7 Essence')
     }
   }
-  incoming(e) {
+  incoming(e, override, area = false) {
     if (this.downed) return
     const p = this.hero.pos,
-      kind = e.attack
+      kind = override || e.attack
     const dodge = this.move?.kind === 'dodge' && this.move.time <= this.window
     const origin = dodge ? this.move.from : p
-    if (dist(origin, e.pos) > e.t.range + 0.56 || !this.world.sight(origin, e.pos)) return
+    if (!area && (dist(origin, e.pos) > e.t.range + 0.56 || !this.world.sight(origin, e.pos))) return
+    if (kind === 'd') {
+      if (this.inv > 0 || this.swapWard > 0) return
+      this.guard = 0
+      this.shield = this.rmb = false
+      this.protect = 0
+      this.note('DEVOURED · Switch weapon')
+      this.game.sound.fx('drain', e.pos)
+      return
+    }
     if (dodge) {
       this.ghost(e)
       return
@@ -504,8 +721,15 @@ export class Combat {
       this.protect = 0
       this.counter = 0.83
       this.fx.burst(p, 0xffb251, 65, 0.85)
-      this.game.sound.fx('clang')
-      this.damage(e, 1, kind === 'b' ? 80 : 53, 0xffd49e)
+      this.parries = this.parryTime > 0 ? this.parries + 1 : 1
+      this.parryTime = 1.25
+      this.pulse = 0.18
+      this.game.sound.fx('clang', e.pos, this.parries)
+      this.fx.burst(p, 0xffd89a, Math.min(45, this.parries * 11), 0.35)
+      if (this.charm(0)) this.hp = Math.min(this.maxHP, this.hp + 6)
+      const riposte = this.j.data.weapon === 3 && this.j.data.levels[3] >= 1
+      if (riposte) this.hero.swing('Sword_Dash', 1.6, 0.13)
+      this.damage(e, riposte ? 27 : 1, kind === 'b' ? 80 : 53, 0xffd49e)
       if (kind === 'b' && !e.dead) this.ghost(e)
       else {
         this.note('PERFECT DEFLECT', 800)
@@ -526,6 +750,10 @@ export class Combat {
       this.hp - [0.69, 1, 1.31][this.j.data.difficulty] * (kind === 'r' ? 39 : kind === 'b' ? 32 : 17),
     )
     this.guard = Math.max(0, this.guard - 14)
+    if (this.hp > 0 && this.move?.heavy && this.move.i === 2 && this.move.tier >= 2) {
+      this.inv = 0.23
+      return
+    }
     this.stun = 0.28
     this.inv = 0.53
     this.move = null
@@ -534,7 +762,7 @@ export class Combat {
     this.hero.flash = 1
     this.hero.play('Hit_Chest', 1.2, true, true)
     this.fx.burst(p, 0xff220f, 29, 0.88)
-    this.game.sound.fx('impact')
+    this.game.sound.fx('impact', e.pos)
     if (this.hp <= 0) {
       this.downed = true
       this.hero.play('Death01', 1.7, true, true)
@@ -547,6 +775,17 @@ export class Combat {
       e.update(dt, this.game.cam)
       return
     }
+    if (e.burn > 0 || e.bleed > 0) {
+      e.burn = Math.max(0, e.burn - dt)
+      e.bleed = Math.max(0, e.bleed - dt * 0.74)
+      e.dot = (e.dot || 0) - dt
+      if (e.dot <= 0) {
+        e.dot = 0.6
+        this.damage(e, (e.burn ? 8 : 0) + e.bleed * 2, 1, 0xff3a13)
+        if (e.dead) return
+      }
+    }
+    if (e.rec.story && e.hp < e.hpMax * 0.5) e.phase = 1
     const p = this.hero.pos,
       d = dist(e.pos, p),
       speed = e.slow > 0 ? 0.25 : 1
@@ -569,7 +808,16 @@ export class Combat {
       return
     }
     if (e.breath <= 0) e.guard = Math.min(e.maxGuard, e.guard + 8 * dt)
-    if (!e.alert && d < 13.5 && this.world.sight(p, e.pos)) {
+    if (
+      !e.alert &&
+      d <
+        (this.crouch && !e.rec.story
+          ? Math.abs(delta(angle(e.pos, p) - e.facing)) < 0.78
+            ? 6
+            : 1
+          : 13.5) &&
+      this.world.sight(p, e.pos)
+    ) {
       e.alert = true
       this.game.course = []
       if (!this.lock && this.game.cfg.assist) this.lock = e
@@ -586,6 +834,9 @@ export class Combat {
     }
     if (e.state === 'tell') {
       e.cue.visible = true
+      if (e.attack === 'd') this.fx.vortex(e)
+      if (e.rec.id === 8 && e.attack === 'r')
+        e.body.position.y = e.baseLift + 2.1 * Math.sin(Math.PI * clamp(e.timer / e.duration, 0, 1))
       const fraction = clamp(e.timer / e.duration, 0, 1)
       e.cue.scale.setScalar(0.44 + fraction * 1.39)
       e.cue.material.color.set(cueColor[e.attack]).multiplyScalar(e.timer <= this.window ? 5 : 1.55)
@@ -599,7 +850,9 @@ export class Combat {
         e.state = 'recover'
         e.timer = (e.phase ? 0.39 : 0.75) + (e.rec.type === 'heavy' ? 0.21 : 0)
         e.cue.visible = false
-        this.incoming(e)
+        e.body.position.y = e.baseLift
+        if (signature(this, e)) this.incoming(e)
+        if (e.string.length && e.state === 'recover') e.timer = 0.062
       }
       return
     }
@@ -613,22 +866,39 @@ export class Combat {
       }
     }
     e.facing = angle(e.pos, p)
-    if (d > e.t.range - 0.45 || !this.world.sight(p, e.pos)) {
+    const leader = this.enemies.find(
+      (o) => o.alert && !o.archer && (o.state === 'tell' || o.string.length) && o.state !== 'broken',
+    )
+    if (leader && leader !== e && !e.archer && d < 6) {
+      this.world.move(e.pos, dir(e.facing + 1.57).multiplyScalar(dt * 1.68))
+      e.play('Walk_Loop')
+      return
+    }
+    if (d > (e.t.approach || e.t.range) - 0.45 || !this.world.sight(p, e.pos)) {
       const start = e.pos.clone()
       this.world.move(e.pos, dir(e.facing).multiplyScalar(dt * e.t.speed))
       if (dist(start, e.pos) < dt * 0.39)
         this.world.move(e.pos, dir(e.facing + 1.22).multiplyScalar(dt * e.t.speed))
       e.play('Jog_Fwd_Loop', e.rec.type === 'beast' ? 1.35 : 1.17)
     } else if (e.timer <= 0) {
-      e.attack = e.t.pattern[e.step++ % e.t.pattern.length]
+      const follow = e.string.length > 0
+      if (!follow) e.string = phrase(e)
+      e.attack = e.string[0]
+      e.string = e.string.slice(1)
+      e.step++
+      e.aim = p.clone()
       e.duration = e.timer =
         (e.attack === 'n' ? 0.55 : e.attack === 'b' ? 0.72 : 0.87) *
         [1.24, 1, 0.86][this.j.data.difficulty] *
         (e.phase ? 0.85 : 1)
+      if (follow) e.duration *= 0.64
+      telegraph(this, e)
+      e.timer = e.duration
       e.state = 'tell'
       e.flag = false
       e.play('Sword_Block', 0.77, true, true)
-      if (e.attack !== 'n') this.game.sound.fx(e.attack === 'b' ? 'warn' : 'red')
+      if (e.attack !== 'n')
+        this.game.sound.fx(e.attack === 'd' ? 'drain' : e.attack === 'b' ? 'warn' : 'red', e.pos)
     }
   }
   tick(real) {
@@ -639,6 +909,14 @@ export class Combat {
     this.elapsed += dt
     if ((this.streakTime -= dt) <= 0) this.streak = 0
     for (const k of [
+      'glint',
+      'eye',
+      'eyeCd',
+      'tonic',
+      'chain',
+      'pulse',
+      'parryTime',
+      'swapWard',
       'stun',
       'inv',
       'protect',
@@ -651,10 +929,27 @@ export class Combat {
       'cutscene',
     ])
       this[k] = Math.max(0, (this[k] || 0) - dt)
+    if (this.tonic > 0) {
+      this.hp = Math.min(this.maxHP, this.hp + dt * (3 + this.j.data.potency))
+      this.guard = Math.min(this.maxGuard, this.guard + dt * 11)
+    }
+    stepHazards(this, dt)
+    if (this.game.input.down.has('swift') && this.j.data.weapon === 0 && this.j.data.levels[0] >= 2) {
+      this.holdSwift += dt
+      if (this.holdSwift > 0.43 && !this.move) {
+        this.request('draw')
+        this.holdSwift = -99
+      }
+    } else this.holdSwift = 0
     this.cd = this.cd.map((x) => Math.max(0, x - dt))
     if (this.buffer) {
       this.buffer.life -= dt
       if (this.buffer.life <= 0) this.buffer = null
+    }
+    if (this.buffer && !this.move && this.stun <= 0 && (this.buffer.action !== 'dodge' || !this.dodgeCd)) {
+      const { action } = this.buffer
+      this.buffer = null
+      this.request(action)
     }
     const h = this.hero,
       a = this.move
@@ -664,6 +959,7 @@ export class Combat {
     if (a) {
       const prev = a.time
       a.time += dt
+      if (a.dest) h.pos.lerpVectors(a.from, a.dest, Math.min(1, a.time / 0.3))
       if (a.warp && !a.warp.dead && prev < 0.12) {
         const v = a.warp.pos.clone().sub(a.from)
         v.y = 0
@@ -677,7 +973,20 @@ export class Combat {
       if (a.kind === 'dodge')
         this.world.move(h.pos, a.vec.clone().multiplyScalar(dt * 12 * (1 - a.time / a.length)))
       if (a.strike && a.time >= a.begin && a.time <= a.end) {
-        const cuts = a.i === 1 ? (a.burst ? 5 : a.heavy ? 1 : 2) : 1
+        const cuts =
+          a.kind === 'finisher'
+            ? 1
+            : a.i === 1
+              ? a.burst
+                ? a.tier === 3
+                  ? 8
+                  : 5
+                : a.heavy
+                  ? 1
+                  : 2
+              : a.i === 0 && a.burst && a.tier === 3
+                ? 2
+                : 1
         const beat = Math.min(cuts - 1, Math.floor(((a.time - a.begin) * cuts) / (a.end - a.begin)))
         if (beat !== a.beat) {
           a.beat = beat
@@ -690,7 +999,7 @@ export class Combat {
       if (a.time >= a.length) {
         this.move = null
         if (this.pendingWeapon != null) this.switchWeapon(this.pendingWeapon)
-        if (this.buffer) {
+        if (this.buffer && !(this.buffer.action === 'dodge' && this.dodgeCd)) {
           const b = this.buffer
           this.buffer = null
           this.request(b.action)
@@ -702,11 +1011,26 @@ export class Combat {
         this.hold += dt
         this.shield = this.hold > Math.max(0.125, this.window) && this.guard > 0
       }
-      this.guard = clamp(this.guard + dt * (this.shield ? -7 : this.rmb ? 0 : 16), 0, 100)
+      this.guard = clamp(this.guard + dt * (this.shield ? -7 : this.rmb ? 0 : 16), 0, this.maxGuard)
       if (this.guard <= 0) this.shield = this.rmb = false
       const v = this.game.travel()
-      const speed = this.shield ? 1.65 : this.engaged ? 4.83 : this.game.course.length ? 31 : 7.13
+      const speed = this.shield
+        ? 1.65
+        : this.crouch
+          ? 2.35
+          : this.engaged
+            ? 4.83
+            : this.game.course.length
+              ? 31
+              : this.game.input.down.has('step')
+                ? 10
+                : 6.3
       if (v.lengthSq() > 0.02) {
+        this.foot += dt * speed
+        if (this.foot > 1.7) {
+          this.foot = 0
+          this.game.sound.step(this.world, h.pos)
+        }
         this.world.move(h.pos, v.clone().multiplyScalar(dt * speed))
         if (!this.lock) h.facing += delta(Math.atan2(v.x, v.z) - h.facing) * Math.min(1, 18 * dt)
       }
@@ -717,6 +1041,13 @@ export class Combat {
           speed > 7 ? 1.35 : 1,
         )
     }
+    h.body.position.y =
+      h.baseLift +
+      (this.crouch
+        ? -0.24
+        : a?.i === 3 && a.tier >= 2 && a.heavy
+          ? 0.84 * Math.sin((Math.PI * a.time) / a.length)
+          : 0)
     h.update(dt, this.game.cam)
     this.stream()
     if (this.lock && (this.lock.dead || dist(h.pos, this.lock.pos) > 23)) this.lock = null

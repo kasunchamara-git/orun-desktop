@@ -55,6 +55,12 @@ export function waveStep(c, dt) {
     for (const e of c.enemies) {
       if (w.hits.has(e) || dist(e.pos, w.pos) >= 2.13 || !c.world.sight(w.pos, e.pos)) continue
       w.hits.add(e)
+      if (e.archer) {
+        e.state = 'recover'
+        e.timer = 1.25
+        e.cue.visible = false
+        e.string = ''
+      }
       c.damage(e, 41 * w.power, 43, 0xff1622)
     }
     return w.life > 0

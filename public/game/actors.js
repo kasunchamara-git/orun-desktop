@@ -88,6 +88,15 @@ function robe(obj, id, a) {
   obj.material = mat
 }
 const equivalent = {
+  forearmr: 'lowerarmr',
+  forearml: 'lowerarml',
+  shinr: 'calfr',
+  shinl: 'calfl',
+  spine001: 'spine01',
+  spine002: 'spine02',
+  spine003: 'spine03',
+  spine004: 'neck01',
+  spine006: 'head',
   hips: 'pelvis',
   spine: 'spine01',
   spine1: 'spine02',
@@ -110,15 +119,16 @@ const equivalent = {
   righttoebase: 'ballr',
   lefttoebase: 'balll',
 }
-function canonical(name) {
+export function canonical(name) {
   const n = name
     .toLowerCase()
     .replace(/^.*[|:]/, '')
+    .replace(/^def[-_.]/, '')
     .replace(/^mixamorig[0-9]*/, '')
     .replace(/[^a-z0-9]/g, '')
   return equivalent[n] || n
 }
-function bones(root) {
+export function bones(root) {
   const out = {}
   root.traverse((n) => {
     if (n.isBone) out[canonical(n.name)] = n
@@ -156,17 +166,18 @@ function adapt(clip, src, dst) {
   return tracks.length ? new T.AnimationClip(clip.name, clip.duration, tracks) : null
 }
 function clips(asset, rig) {
-  if (builtinClips.has(rig)) return builtinClips.get(rig)
+  const cache = builtinClips.get(rig)
+  if (cache && cache.version === asset.revision) return cache.map
   const map = {},
     isNative = rig.info.profile === 'orun'
   for (const clip of asset.rigs.Kesara.base.animations) {
-    const external = asset.motions[clip.name]
+    const external = (asset.regional || asset.motions)[clip.name]
     const named = rig.source.animations.find((t) => t.name === (rig.info.clips?.[clip.name] || clip.name))
     const base = isNative ? clip : adapt(clip, asset.rigs.Kesara.base.scene, rig.source.scene)
     const use = (external && adapt(external.clip, external.scene, rig.source.scene)) || named || base
     if (use) map[clip.name] = use
   }
-  builtinClips.set(rig, map)
+  builtinClips.set(rig, { version: asset.revision, map })
   return map
 }
 const shade = new T.ShaderMaterial({
@@ -185,7 +196,11 @@ export class Actor {
     scene.add(this.node)
     this.pos = this.node.position
     this.pos.copy(pos)
-    const rig = asset.rigs[id]
+    const rig = asset.rigs[id] || asset.rigs.Vey
+    this.asset = asset
+    this.rig = rig
+    this.version = asset.revision
+    this.baseLift = rig.info.lift || 0
     this.body = clone(rig.source.scene)
     this.body.rotation.y = rig.info.yaw || 0
     this.body.scale.multiplyScalar((rig.info.scale || 1) * scale)
@@ -270,6 +285,15 @@ export class Actor {
       this.motion.time = clampTime(peak - rate * impact, this.motion.getClip().duration)
   }
   update(dt, cam) {
+    if (this.asset.revision !== this.version) {
+      this.version = this.asset.revision
+      this.animations = clips(this.asset, this.rig)
+      const name = this.motion?.getClip().name
+      this.mixer.stopAllAction()
+      this.mixer.uncacheRoot(this.body)
+      this.motion = null
+      this.play(name || 'Sword_Idle')
+    }
     this.mixer.update(dt)
     this.flash = Math.max(0, this.flash - dt * 6)
     for (const m of this.mats)

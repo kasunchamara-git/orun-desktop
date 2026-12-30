@@ -117,7 +117,7 @@ export async function test(page) {
       testKey('Digit' + (i + 1), false)
       assert(h.equipped === i && h.weapons.length === (i === 1 ? 2 : 1), 'switch ' + i)
     }
-    assert(c.guard === 47, 'switch recovery cap')
+    assert(c.guard === c.maxGuard && c.switchCd === 4.5, 'switch recovery cap')
     e = testFight()
     e.state = 'tell'
     e.duration = 0.72
@@ -188,10 +188,20 @@ export async function test(page) {
     j.newGame(1)
     for (const q of j.quests.filter((q) => q.type !== 'chest').slice(0, 2)) {
       g.resetAt(q.pos)
+      if (q.clue) {
+        g.resetAt(q.clue)
+        c.request('eye')
+        g.resetAt(q.pos)
+      }
       tick(0.03)
       const pack = c.enemies.filter((e) => e.rec.side === q.id)
       assert(pack.length === (q.type === 'hunt' ? 1 : 2), q.type + ' spawns')
       for (const e of pack) c.damage(e, 10000, 100, 1)
+      if (q.type === 'ambush')
+        for (let i = 0; i < 2; i++) {
+          tick(1.5)
+          for (const foe of c.enemies.filter((e) => e.rec.side === q.id)) c.damage(foe, 10000, 100, 1)
+        }
       assert(j.data.missions.includes(q.id), q.type + ' resolved')
     }
     for (let i = 0; i < 10; i++) {
@@ -274,7 +284,7 @@ export async function test(page) {
     )
     g.open('Graphics')
     g.ui.activate('defaults')
-    assert(g.input.keys.crescent === 'KeyQ' && g.cfg.master === 69, 'reset options')
+    assert(g.input.keys.crescent === 'KeyU' && g.cfg.master === 69, 'reset options')
     g.resume()
     g.resetAt(j.shrines[0])
     const { Actor } = await import('./game/actors.js')
@@ -295,6 +305,86 @@ export async function test(page) {
       'humanoid track remap',
     )
     proxy.dispose()
+    j.newGame(1)
+    e = testFight()
+    c.request('swift')
+    tick(0.05)
+    c.defend(true)
+    assert(c.protect > 0 && !c.move, 'startup parry cancel')
+    e.attack = 'd'
+    c.incoming(e)
+    assert(!c.guard && !c.protect, 'black consumes parry')
+    c.switchWeapon(1)
+    c.incoming(e)
+    assert(c.guard === c.maxGuard && c.switchCd === 4.5, 'emergency swap')
+    c.request('swift')
+    tick(0.09)
+    c.request('dodge')
+    assert(c.move.kind === 'dodge', 'active dodge cancel')
+    e = testFight()
+    c.request('swift')
+    c.switchWeapon(0)
+    assert(c.move.kind === 'switch', 'switch-strike')
+    e = testFight()
+    c.request('swift')
+    tick(0.35)
+    c.request('swift')
+    tick(0.13)
+    assert(c.glint > 0, 'second cut flash')
+    c.request('swift')
+    assert(c.move.kind === 'perfect', 'flash consumed')
+    e = testFight()
+    testKey('KeyV')
+    g.fx.sense(c, g.cam)
+    assert(c.eye === 5 && c.eyeCd > 0 && g.fx.markers.count > 0, 'Mind’s Eye')
+    c.hp = 20
+    testKey('KeyZ')
+    testKey('KeyX')
+    assert(c.hp === 55 && c.tonic === 12 && c.meds[0] === 2, 'medicines')
+    testKey('KeyE')
+    assert(e.state === 'broken' && c.sparks === 5, 'Bashpole')
+    c.rest()
+    assert(c.sparks === 6 && c.meds[0] === 3, 'bell refills')
+    e = testFight()
+    e.armored = true
+    c.request('cycleEdge')
+    c.request('edgeA')
+    assert(e.burn > 0, 'Flaming Mane')
+    e = testFight()
+    c.request('edgeB')
+    tick(0.23)
+    assert(e.hp < e.hpMax, 'piercing edge')
+    e = testFight()
+    c.request('cycleEdge')
+    c.request('edgeA')
+    assert(c.move.dest && c.sparks === 5, 'Iron Grapple')
+    e = testFight()
+    c.sparks = 2
+    c.guard = 15
+    const second = c.spawn({ ...j.enemies[11], pos: g.pr.point(1, 4644) })
+    c.damage(e, 0, 1000, 1)
+    c.request('special')
+    tick(0.38)
+    c.request('special')
+    tick(0.48)
+    assert(e.dead && second.dead && c.sparks === 4 && c.guard === c.maxGuard, 'chain execution')
+    g.open('Wardrobe')
+    const rigUI = g.calibrator
+    await rigUI.load('Vey.glb', async () => (await fetch('assets/models/Vey.glb')).arrayBuffer())
+    rigUI.info.grip.handl.rotation[0] = 1.2
+    rigUI.sync()
+    const entry = JSON.parse('{' + document.querySelector('#snippet').value + '}').Kesara
+    assert(
+      entry.file === 'custom/Vey.glb' && entry.grip.handl.rotation[0] === 1.2 && rigUI.actor.bones.handr,
+      'calibrator import and export',
+    )
+    rigUI.draw(0.02)
+    g.open('Controls')
+    ui.activate('bind:eye')
+    mouse(3)
+    assert(g.input.keys.eye === 'Mouse3', 'side mouse binding')
+    g.resume()
+    g.resetAt(j.shrines[0])
     return passed
   })
 }

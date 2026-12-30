@@ -1,3 +1,5 @@
+import { openSync, readSync, closeSync } from 'node:fs'
+import './pack-audit.mjs'
 // The source tree is directly deployable. Validate runtime dependencies without a bundler.
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -37,11 +39,21 @@ function verify(file, base = root) {
     let g
     if (p.endsWith('.gltf')) g = json(p)
     else {
-      const data = readFileSync(p)
-      assert.equal(data.toString('ascii', 0, 4), 'glTF')
-      assert.equal(data.readUInt32LE(4), 2)
-      assert.equal(data.readUInt32LE(8), data.length)
-      g = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
+      const fd = openSync(p, 'r')
+      try {
+        const h = Buffer.alloc(20)
+        readSync(fd, h, 0, 20, 0)
+        assert.equal(h.toString('ascii', 0, 4), 'glTF')
+        assert.equal(h.readUInt32LE(4), 2)
+        assert.equal(h.readUInt32LE(8), statSync(p).size)
+        const n = h.readUInt32LE(12)
+        assert(n <= 16777216)
+        const meta = Buffer.alloc(n)
+        readSync(fd, meta, 0, n, 20)
+        g = JSON.parse(meta)
+      } finally {
+        closeSync(fd)
+      }
     }
     for (const entry of [...(g.buffers || []), ...(g.images || [])])
       if (entry.uri) verify(entry.uri, dirname(p))
