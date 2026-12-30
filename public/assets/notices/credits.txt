@@ -1,9 +1,10 @@
-ORUN  /  THE DEBT OF RAIN     0.5     DESKTOP WEB
+ORUN  /  THE DEBT OF RAIN     0.7     DESKTOP WEB
 
 The story, interface, procedural architecture, valley, armor, weapons and
 gameplay were developed for this project. The References folder includes
 earlier character designs made with OpenAI image generation and captures
-of the earlier game models. Current characters use new fitted parts.
+of the earlier game models. See cast.txt for the twelve additional bodies,
+source links, attribution, licenses and modifications.
 
 Three.js r180 and included examples modules, MIT. See three.txt.
 

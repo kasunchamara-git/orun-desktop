@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { V, add, glow, detach } from './core.js'
-import { bossRoles } from './assets.js'
+import { fallbackRoles } from './cast.js'
 import { weaponMesh } from './weapon.js'
 import { hoop } from './geometry.js'
 const clampTime = (time, duration) => Math.max(0, Math.min(time, duration * 0.62))
@@ -170,7 +170,7 @@ function clips(asset, rig) {
   const cache = builtinClips.get(rig)
   if (cache && cache.version === asset.revision) return cache.map
   const map = {},
-    isNative = rig.info.profile === 'orun'
+    isNative = ['orun', 'bound'].includes(rig.info.profile)
   for (const clip of asset.rigs.Kesara.base.animations) {
     const external = (asset.regional || asset.motions)[clip.name]
     const named = rig.source.animations.find((t) => t.name === (rig.info.clips?.[clip.name] || clip.name))
@@ -197,8 +197,27 @@ export class Actor {
     scene.add(this.node)
     this.pos = this.node.position
     this.pos.copy(pos)
-    const rig = asset.rigs[id] || asset.rigs[bossRoles[id]] || asset.rigs.Vey
     this.asset = asset
+    this.scale = scale
+    this.attachRig(asset.rigs[id] || asset.rigs[fallbackRoles[id]] || asset.rigs.Vey)
+    if (!asset.rigs[id])
+      asset.ensureRig?.(id).catch(() => {
+        this.loadFailed = true
+      })
+    this.shadow = add(this.node, plane, shade, 0, 0.033, 0)
+    this.shadow.rotation.x = -Math.PI / 2
+    this.facing = Math.PI
+    this.node.rotation.y = this.facing
+    this.weapons = []
+    this.cool = 0
+    this.flash = 0
+    this.slow = 0
+    this.cue = glow(add(this.node, hoop, new T.MeshBasicMaterial({ color: 0x00bfff }), 0, 1.69 * scale, 0))
+    this.cue.visible = false
+    this.play('Sword_Idle')
+  }
+  attachRig(rig) {
+    const { asset, scale } = this
     this.rig = rig
     this.version = asset.revision
     this.baseLift = rig.info.lift || 0
@@ -225,17 +244,38 @@ export class Actor {
     this.grip = rig.info.grip || {}
     this.mixer = new T.AnimationMixer(this.body)
     this.animations = clips(asset, rig)
-    this.shadow = add(this.node, plane, shade, 0, 0.033, 0)
-    this.shadow.rotation.x = -Math.PI / 2
-    this.facing = Math.PI
-    this.node.rotation.y = this.facing
-    this.weapons = []
-    this.cool = 0
-    this.flash = 0
-    this.slow = 0
-    this.cue = glow(add(this.node, hoop, new T.MeshBasicMaterial({ color: 0x00bfff }), 0, 1.69 * scale, 0))
-    this.cue.visible = false
-    this.play('Sword_Idle')
+    if (this.model === 'Ila') {
+      for (const m of this.mats) {
+        m.transparent = true
+        m.opacity = 0.82
+        m.emissive?.setHex(0x163840)
+        if (m.emissive) m.userData.restColor.copy(m.emissive)
+      }
+    }
+  }
+  removeRig() {
+    this.mixer.stopAllAction()
+    this.mixer.uncacheRoot(this.body)
+    this.mats.forEach((m) => m.dispose())
+    detach(this.body)
+  }
+  // A late download replaces only the visuals, preserving target identity,
+  // hit windows, animation phase and equipment on an already active actor.
+  refreshRig(rig) {
+    const action = this.motion
+    const phase = action?.time || 0
+    const visible = this.weapons[0]?.visible
+    const lift = this.body.position.y - this.baseLift
+    this.removeRig()
+    this.attachRig(rig)
+    this.body.position.y += lift
+    this.motion = null
+    this.play(this.clipName, action?.timeScale, action?.loop === T.LoopOnce)
+    if (this.motion) this.motion.time = phase
+    if (this.equipped !== undefined) {
+      this.equip(this.equipped, this.tier)
+      if (visible === false) for (const weapon of this.weapons) weapon.visible = false
+    }
   }
   equip(i, tier = 0) {
     this.weapons.forEach((m) => m.removeFromParent())
@@ -256,6 +296,7 @@ export class Actor {
   play(name, rate = 1, once = false, restart = false) {
     const clip = this.animations[name] || this.animations.Idle_Loop
     if (!clip) return
+    this.clipName = name
     const action = this.mixer.clipAction(clip)
     if (action === this.motion && !restart) return
     action
@@ -288,14 +329,18 @@ export class Actor {
       this.motion.time = clampTime(peak - rate * impact, this.motion.getClip().duration)
   }
   update(dt, cam) {
+    const loaded = this.asset.rigs[this.model]
+    if (loaded && loaded !== this.rig) this.refreshRig(loaded)
     if (this.asset.revision !== this.version) {
       this.version = this.asset.revision
       this.animations = clips(this.asset, this.rig)
-      const name = this.motion?.getClip().name
+      const name = this.clipName
+      const { time, timeScale, loop } = this.motion || {}
       this.mixer.stopAllAction()
       this.mixer.uncacheRoot(this.body)
       this.motion = null
-      this.play(name || 'Sword_Idle')
+      this.play(name || 'Sword_Idle', timeScale, loop === T.LoopOnce)
+      if (this.motion) this.motion.time = time || 0
     }
     this.mixer.update(dt)
     this.flash = Math.max(0, this.flash - dt * 6)
@@ -305,9 +350,7 @@ export class Actor {
     if (this.cue.visible) this.cue.lookAt(cam.position)
   }
   dispose() {
-    this.mixer.stopAllAction()
-    this.mixer.uncacheRoot(this.body)
-    this.mats.forEach((m) => m.dispose())
+    this.removeRig()
     this.cue.material.dispose()
     detach(this.node)
   }

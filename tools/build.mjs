@@ -57,6 +57,23 @@ function verify(file, base = root) {
     }
     for (const entry of [...(g.buffers || []), ...(g.images || [])])
       if (entry.uri) verify(entry.uri, dirname(p))
+    if (dirname(p) === join(assets, 'models', 'cast')) {
+      const joints = g.skins[0].joints.map((i) => g.nodes[i].name)
+      assert.equal(joints.length, 65, local)
+      assert.ok(joints.includes('hand_l') && joints.includes('hand_r'), local)
+      assert.ok(g.extensionsRequired?.includes('EXT_meshopt_compression'), local)
+      assert.ok(
+        g.images.every((im) => Number.isInteger(im.bufferView)),
+        local,
+      )
+      for (const mesh of g.meshes)
+        for (const prim of mesh.primitives) {
+          const a = prim.attributes
+          const count = g.accessors[a.POSITION].count
+          for (const key of ['JOINTS_0', 'WEIGHTS_0', 'NORMAL', 'TEXCOORD_0'])
+            assert.equal(g.accessors[a[key]]?.count, count, local + ' ' + key)
+        }
+    }
     if (p === join(assets, 'models', 'Kesara.glb')) {
       assert.equal(g.animations.length, 29)
       assert.ok(g.nodes.find((n) => n.name === 'hand_r'))
@@ -76,6 +93,7 @@ for (const file of [
   'world/orun.dat',
   'world/routes.json',
   'notices/credits.txt',
+  'notices/cast.txt',
   'notices/three.txt',
 ])
   verify(file, assets)

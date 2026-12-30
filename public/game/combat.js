@@ -3,6 +3,7 @@ import { phrase, telegraph, signature, stepHazards } from './bosses.js'
 import { arts, cast, waveStep } from './arts.js'
 import { V, dir, angle, delta, dist, clamp, nearest } from './core.js'
 import { weapons, stats } from './weapon.js'
+import { sideRole } from './cast.js'
 import { Actor } from './actors.js'
 const types = {
   swift: {
@@ -242,7 +243,7 @@ export class Combat {
           name: q.name,
           type: q.type === 'hunt' ? 'beast' : k ? 'swift' : q.type === 'duel' ? 'elite' : 'heavy',
           archer: k === 1 && wave !== 1,
-          model: q.type === 'hunt' ? (q.id % 4 ? 'Thorn' : 'Rahu') : k ? 'Nila' : 'Vey',
+          model: sideRole(q, k),
         }
         rec.pos.z += (k + 1) * 2.35
         rec.pos.y = this.world.height(rec.pos.x, rec.pos.z)

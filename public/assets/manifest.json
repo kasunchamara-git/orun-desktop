@@ -65,16 +65,16 @@
   },
   "characters": {
     "Kesara": {
-      "file": "models/Kesara.glb",
-      "profile": "orun"
+      "file": "models/cast/Kesara.glb",
+      "profile": "bound"
     },
     "Vey": {
-      "file": "models/Vey.glb",
-      "profile": "orun"
+      "file": "models/cast/Vey.glb",
+      "profile": "bound"
     },
     "Sova": {
-      "file": "models/Sova.glb",
-      "profile": "orun"
+      "file": "models/cast/Sova.glb",
+      "profile": "bound"
     },
     "Rahu": {
       "file": "models/Rahu.glb",
@@ -95,6 +95,42 @@
     "Storm": {
       "file": "models/Storm.glb",
       "profile": "orun"
+    },
+    "Behemoth": {
+      "file": "models/cast/Behemoth.glb",
+      "profile": "bound"
+    },
+    "Dara": {
+      "file": "models/cast/Dara.glb",
+      "profile": "bound"
+    },
+    "Ila": {
+      "file": "models/cast/Ila.glb",
+      "profile": "bound"
+    },
+    "Irav": {
+      "file": "models/cast/Irav.glb",
+      "profile": "bound"
+    },
+    "Knight": {
+      "file": "models/cast/Knight.glb",
+      "profile": "bound"
+    },
+    "Krovath": {
+      "file": "models/cast/Krovath.glb",
+      "profile": "bound"
+    },
+    "Nyra": {
+      "file": "models/cast/Nyra.glb",
+      "profile": "bound"
+    },
+    "Rhaum": {
+      "file": "models/cast/Rhaum.glb",
+      "profile": "bound"
+    },
+    "Widow": {
+      "file": "models/cast/Widow.glb",
+      "profile": "bound"
     }
   },
   "placements": [],

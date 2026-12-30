@@ -1,10 +1,10 @@
+import { fallbackRoles } from './cast.js'
 import * as T from 'three'
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js'
 import { HDRLoader } from '../vendor/loaders/HDRLoader.js'
 import { rng, clamp, lerp } from './core.js'
 const url = (p) => new URL(p, new URL('assets/', document.baseURI)).href
 export const issues = []
-export const bossRoles = { Dara: 'Vey', Widow: 'Thorn', Irav: 'Rahu' }
 async function get(path, format = 'arrayBuffer') {
   const address = url(path)
   const r = await fetch(address, {
@@ -72,6 +72,23 @@ export async function decodeMap(bytes, color, ktx, cap = limit) {
   }
   return configure(new T.Texture(bm), color)
 }
+export function release(root) {
+  const resources = new Set(),
+    maps = new Set()
+  root.traverse((o) => {
+    if (o.geometry) resources.add(o.geometry)
+    if (o.skeleton) resources.add(o.skeleton)
+    if (o.isInstancedMesh) resources.add(o)
+    for (const m of [].concat(o.material || [])) {
+      resources.add(m)
+      for (const t of Object.values(m)) if (t?.isTexture) maps.add(t)
+    }
+  })
+  root.removeFromParent()
+  resources.forEach((r) => r.dispose())
+  maps.forEach(disposeMaps)
+}
+const disposeRig = ({ scene }) => release(scene)
 async function model(path) {
   const a = await decoder.parseAsync(await get(path), new URL('.', url(path)).href)
   return a
@@ -103,11 +120,7 @@ function synth(key) {
           i = Math.floor(u),
           j = Math.floor(v)
         field[x + n * y] +=
-          lerp(
-            lerp(val(i, j), val(i + 1, j), u - i),
-            lerp(val(i, j + 1), val(i + 1, j + 1), u - i),
-            v - j,
-          ) *
+          lerp(lerp(val(i, j), val(i + 1, j), u - i), lerp(val(i, j + 1), val(i + 1, j + 1), u - i), v - j) *
           0.42 *
           (4 / grid) ** 0.62
       }
@@ -200,27 +213,70 @@ export async function loadAssets(progress) {
     'leather',
   ]))
     queue(async () => (assets.maps[key] = await surface(key, manifest.surfaces[key] || {})))
-  for (const [key, info] of Object.entries({
+  // Priority requests (encounters and Wardrobe) share pending work with the
+  // background pass. Alias roles take the stock base, never a boss override.
+  const cast = {
     ...manifest.characters,
-    ...Object.fromEntries(Object.keys(bossRoles).map((k) => [k, manifest.characters[k] || {}])),
-  }).sort(([k], [l]) => Number(!!bossRoles[k]) - Number(!!bossRoles[l])))
-    queue(async () => {
-      const role = bossRoles[key]
-      const fallback = 'models/' + (role || key) + '.glb'
-      const original = role ? assets.rigs[role].base : await model(fallback)
-      const custom = info.file !== fallback ? await optional(info.file, model) : null
-      let hand = false
-      custom?.scene.traverse((o) => {
-        if (o.isBone && /(righthand|handr)$/.test(o.name.toLowerCase().replace(/[^a-z]/g, ''))) hand = true
-      })
-      const hasSkeleton = hand && custom?.scene.getObjectByProperty('isSkinnedMesh', true)
-      if (custom && !hasSkeleton) issues.push(info.file)
-      assets.rigs[key] = {
-        source: hasSkeleton ? custom : original,
-        base: original,
-        info: hasSkeleton ? info : { profile: 'orun' },
-      }
-    }, !['Kesara', 'Tavi', 'Vey'].includes(key))
+    ...Object.fromEntries(Object.keys(fallbackRoles).map((k) => [k, manifest.characters[k] || {}])),
+  }
+  const pending = new Map()
+  let closing = false
+  const originals = new Map()
+  const owned = new Set()
+  function retain(gltf) {
+    if (!gltf) return
+    if (closing) disposeRig(gltf)
+    else owned.add(gltf)
+  }
+  async function fetchRig(key) {
+    const info = cast[key]
+    const stock = fallbackRoles[key] || key
+    const fallback = 'models/' + stock + '.glb'
+    if (!originals.has(stock))
+      originals.set(
+        stock,
+        model(fallback).then((a) => {
+          retain(a)
+          return a
+        }),
+      )
+    const [original, custom] = await Promise.all([
+      originals.get(stock),
+      info.file !== fallback ? optional(info.file, model) : null,
+    ])
+    if (closing) {
+      if (custom) disposeRig(custom)
+      return
+    }
+    let hand = false
+    custom?.scene.traverse((o) => {
+      if (o.isBone && /(righthand|handr)$/.test(o.name.toLowerCase().replace(/[^a-z]/g, ''))) hand = true
+    })
+    const fitted = hand && custom.scene.getObjectByProperty('isSkinnedMesh', true)
+    if (custom && !fitted) {
+      issues.push(info.file)
+      disposeRig(custom)
+    } else retain(custom)
+    return (assets.rigs[key] = {
+      source: fitted ? custom : original,
+      base: original,
+      info: fitted ? info : { profile: 'orun', file: fallback },
+    })
+  }
+  assets.ensureRig = (key) => {
+    if (closing || !cast[key]) return Promise.resolve(null)
+    if (!pending.has(key)) pending.set(key, fetchRig(key))
+    return pending.get(key)
+  }
+  assets.closeCast = () => {
+    closing = true
+    owned.forEach(disposeRig)
+    owned.clear()
+    pending.clear()
+    originals.clear()
+  }
+  for (const key of Object.keys(cast))
+    queue(() => assets.ensureRig(key), !['Kesara', 'Tavi', 'Vey'].includes(key))
   for (const [key, entry] of Object.entries(manifest.motions || {}))
     queue(async () => {
       const a = await optional(entry.file, model)

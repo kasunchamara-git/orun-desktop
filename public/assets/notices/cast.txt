@@ -1,0 +1,32 @@
+ORUN  /  THE DEBT OF RAIN     CAST ADDITIONS
+
+Source collection supplied for Orun
+https://github.com/kasunchamara-git/3d-models/tree/867e2de6d9569fdb5c510628fd442144f49a1eb6
+
+Ila, Irav the Hollow Monk, Kesara, Knight, Marshal Dara in Bronze River
+Armor, Master Vey, Regent Sova and The Glass Widow were supplied in this
+collection. Their source files do not identify a separate open license.
+
+The following four works are distributed under CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+
+HELLFORGED BEHEMOTH // The Infernal Titan
+6 (https://sketchfab.com/Atahan3D)
+https://sketchfab.com/3d-models/hellforged-behemoth-the-infernal-titan-15974ef004ff4df680a22cd30b2a90c0
+
+KROVATH // The Bloodhorn Tyrant
+6 (https://sketchfab.com/Atahan3D)
+https://sketchfab.com/3d-models/krovath-the-bloodhorn-tyrant-cb688ce878fb43049c826d0fc18f2bcf
+
+Nyra Woman Warrior
+Arion Digital (https://sketchfab.com/andrewswihart)
+https://sketchfab.com/3d-models/nyra-woman-warrior-01bbc93349804dcfb8bc068787b92f69
+
+RHAUM // The Hellforged Colossus
+6 (https://sketchfab.com/Atahan3D)
+https://sketchfab.com/3d-models/rhaum-the-hellforged-colossus-c14fb45ac2b446449163f2a0f48d6b8a
+
+Game adaptations include mesh reduction, texture resizing, removal of
+fixed equipment on Nyra, pose adjustment, automatic skinning to the
+Quaternius skeleton and Meshopt compression. The original authors do
+not endorse Orun. See credits.txt for animation and skeleton credits.

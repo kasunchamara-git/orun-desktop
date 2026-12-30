@@ -4,6 +4,45 @@ The shipped manifest is **public/assets/manifest.json**. The game reads it on st
 
 The runtime includes the glTF 2 loader, Radiance HDR loader, skeleton utilities and FXAA shader. It uses locally packaged Quaternius and Poly Haven derivatives. No external asset URL, paid key, access token or cloud service is required. For additional resources you can supply CORS-enabled HTTPS URLs. Local hosting is preferable for multi-file glTF assets. Signed download links expire and marketplace pages return HTML. Neither works as a durable model path.
 
+## Cast and encounters
+
+These 12 local derivatives come from [the supplied model snapshot](https://github.com/kasunchamara-git/3d-models/tree/867e2de6d9569fdb5c510628fd442144f49a1eb6). See [cast credits](public/assets/notices/cast.txt) for the four CC BY 4.0 attributions. No open license was embedded in the other eight source files. Confirm your distribution rights before reusing those models elsewhere.
+
+| Role | Appearance | Fallback | Triangles | GLB size |
+|---|---|---|---:|---:|
+| Ila | Echo on the opening road, 25 m north of the bell | Tavi | 77,129 | 2.50 MiB |
+| Irav | Hollow Monk, seal 7 and monk patrols | Rahu | 81,359 | 2.73 MiB |
+| Kesara | Player and title screen | Kesara | 85,271 | 2.83 MiB |
+| Knight | Heavy guards, shrine ambushes and swordmaster duels | Vey | 56,928 | 2.33 MiB |
+| Dara | Marshal Dara, seal 5 | Vey | 63,969 | 2.50 MiB |
+| Vey | Salt Impression and Master Vey, seals 1 and 8 | Vey | 116,952 | 3.19 MiB |
+| Sova | Regent Sova, seal 10 | Sova | 122,942 | 3.47 MiB |
+| Widow | Glass Widow, seal 6 | Thorn | 74,629 | 2.66 MiB |
+| Behemoth | Ash patrols and hunts 1 and 5 | Thorn | 66,058 | 1.76 MiB |
+| Krovath | Bloodhorn patrols and hunts 3, 6 and 9 | Thorn | 52,799 | 1.91 MiB |
+| Nyra | Swift patrols, ambushes and swordmaster duels | Nila | 24,021 | 3.80 MiB |
+| Rhaum | Hunts 2, 7 and 10 | Rahu | 70,728 | 2.33 MiB |
+
+Hunt numbers follow the ten seals in story order. The Briar Ox also appears in hunts 4 and 8. Patrol names and enemy classes are separate from the displayed bodies. The original Rahu, Nila, Thorn, Tavi and Storm still appear in the campaign. Existing saves retain their chapter, shrine and encounter IDs.
+
+The **bound** profile shares the original 65-joint bind frame and all 29 clips. It preserves the imported UVs, normals, material channels and embedded textures. Use **humanoid** for ordinary third-party rigs. **orun** expects the special material indices on the original eight rigs. Each equipped weapon is attached at runtime. Hands use rigid wrist weights. Cloth, ornaments and armor follow the skeleton without separate cloth physics. Fast poses can show clipping, especially on long hems and bulky enemies.
+
+The initial load includes Kesara, Vey and Tavi. Other roles load in the background. A nearby encounter or a Wardrobe request can bring a pending role forward. One shared request serves all instances. If the body arrives during a fight, the actor retains its state and weapons. This finite cast stays cached until game disposal. Regional packs have a separate memory budget.
+
+### Rebuilding these bodies
+
+The optional Python workshop is specific to the pinned files and rejects changed geometry. Running the game requires none of these steps. To rebuild from the game root with Python 3.10+ and Node installed, use a fresh directory for the source checkout. The commands below use Windows Command Prompt.
+
+```bat
+git clone https://github.com/kasunchamara-git/3d-models.git ..\orun-cast-source
+git -C ..\orun-cast-source checkout --detach 867e2de6d9569fdb5c510628fd442144f49a1eb6
+python -m pip install numpy scipy pillow
+npm install --no-save --no-package-lock gltfpack@1.3.0
+python Workshop\bind_cast.py ..\orun-cast-source --gltfpack node_modules\.bin\gltfpack.cmd
+```
+
+The script simplifies dense files, measures the sleeve and limb regions, smooths skin weights across welded seams, binds each mesh to the existing skeleton and embeds resized maps. The final pass uses EXT_meshopt_compression. To check a single role append `--only Kesara`. Review the files under `Workshop/built/cast` before copying any approved output to `public/assets/models/cast`. The original assets and manifest stay untouched by the script.
+
 ## Replace a fighter
 
 Create **public/assets/custom**. Export a skinned GLB with the feet at the origin, Y up, facing local +Z, real metre scale, embedded materials and four weights per vertex. Leave both hands empty. Put your new file there. Replace the value at **characters.Kesara** with an object like this one, changing the file path and any clip names to match your model.
@@ -25,7 +64,7 @@ Create **public/assets/custom**. Export a skinned GLB with the feet at the origi
 
 Use radians for rotations. The hand offsets above suit the supplied skeleton. Adjust for your wrist origins, units and axes. The positive local Z axis of a weapon runs along its blade. If a source uses centimetres on the hand bones, compensate with grip scale. Leave the profile **orun** exclusively on the built-in models. Their vertex colors store material indices.
 
-Core slots are Kesara, Vey, Sova, Nila, Tavi, Rahu, Thorn and Storm. Optional independent boss slots are Dara, Widow and Irav. Choose Wardrobe in the pause menu to calibrate and export a replacement. The loader accepts humanoid bone names such as hand_r, pelvis, upperarm_r and common Mixamo equivalents such as mixamorigRightHand, mixamorigHips and mixamorigRightArm. It maps rotation tracks relative to the source and destination bind frames. It skips root motion for retargeted clips. A failed custom download, an unskinned replacement or a missing right hand falls back to the original body. An unusual rest pose, weapon axis or proprietary hierarchy may require editing in Blender. Check wrist rotation, knee clearance, foot sliding and the first strike before replacing the whole cast.
+Core slots are Kesara, Vey, Sova, Nila, Tavi, Rahu, Thorn and Storm. Independent slots include Dara, Widow, Irav, Ila, Knight, Nyra, Behemoth, Krovath and Rhaum. Choose Wardrobe in the pause menu to calibrate and export a replacement. The loader accepts humanoid bone names such as hand_r, pelvis, upperarm_r and common Mixamo equivalents such as mixamorigRightHand, mixamorigHips and mixamorigRightArm. It maps rotation tracks relative to the source and destination bind frames. It skips root motion for retargeted clips. A failed custom download, an unskinned replacement or a missing right hand falls back to the original body. An unusual rest pose, weapon axis or proprietary hierarchy may require editing in Blender. Check wrist rotation, knee clearance, foot sliding and the first strike before replacing the whole cast.
 
 ## Replace a move
 

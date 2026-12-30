@@ -32,7 +32,14 @@ class Game {
     this.contacts = this.pr.data.contacts.map((q, i) => ({
       pos: i === 0 ? this.pr.point(2.96, 4642.5) : this.pr.point(...q),
       text: this.pr.legend.voices[i],
+      model: this.pr.legend.voices[i].startsWith('Nila') ? 'Nila' : 'Tavi',
     }))
+    // A bell-memory on the road beyond Tavi. Ila is still beneath the lake.
+    this.contacts.push({
+      pos: this.pr.point(-1.9, 4623),
+      model: 'Ila',
+      text: 'Echo of Ila   /   Two knocks, a breath, then one. Even under the water I’ll know it’s you.',
+    })
     this.fx = new Effects(this.scene, this.world)
     this.course = []
     this.waves = []
@@ -292,13 +299,9 @@ class Game {
       this.npc = null
       this.contact = person
       if (person) {
-        this.npc = new Actor(
-          this.scene,
-          this.assets,
-          person.text.startsWith('Nila') ? 'Nila' : 'Tavi',
-          person.pos,
-        )
+        this.npc = new Actor(this.scene, this.assets, person.model, person.pos)
         this.npc.play('Idle_Loop')
+        if (person.model === 'Ila') this.sound.fx('whisper', person.pos)
       }
     }
     if (this.npc) {
@@ -488,6 +491,7 @@ class Game {
       }
     })
     for (const resource of resources) resource.dispose()
+    this.assets.closeCast()
     this.assets.sky.dispose()
     this.display.dispose()
     this.sound.ctx?.close()

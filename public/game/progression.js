@@ -1,3 +1,4 @@
+import { casting } from './cast.js'
 import { read, store, at, dist, angle, nearest } from './core.js'
 export const resources = ['Blackstone Shards', 'Sha-Chi Amber', 'Ancient Seals', 'Remnant Dust']
 export const prices = [
@@ -66,43 +67,8 @@ export class Journey {
         'elite',
         'elite',
       ][k],
-      model:
-        { 4: 'Dara', 5: 'Widow', 6: 'Irav' }[id] ||
-        [
-          'Nila',
-          'Vey',
-          'Nila',
-          'Sova',
-          'Vey',
-          'Vey',
-          'Sova',
-          'Rahu',
-          'Nila',
-          'Thorn',
-          'Vey',
-          'Thorn',
-          'Rahu',
-          'Storm',
-        ][k],
       story: id < 10,
-      name:
-        id < 10
-          ? pr.legend.titles[id]
-          : [
-              'Reed assassin',
-              'Bronze guard',
-              'Silk stalker',
-              'Bell warden',
-              '',
-              '',
-              '',
-              'Ash hound',
-              'Veiled cutthroat',
-              'Briar beast',
-              'Oath guard',
-              '',
-              'Hollow monk',
-            ][k],
+      ...casting(id, k, pr.legend.titles),
     }))
     // Keep approach roads on the same graph as map pins and shrine travel.
     let index = 0

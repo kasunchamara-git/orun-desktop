@@ -1,4 +1,4 @@
-# Desktop 0.6 · local content guide
+# Desktop 0.7 · local content guide
 
 ## Start
 
@@ -50,4 +50,6 @@ Selection reevaluates after 12 m, a boundary transition, a cap change or manifes
 
 ## Wardrobe
 
-Open the Arsenal using I, then choose Wardrobe. Select a local binary GLB or list filenames in public/assets/custom/manifest.json as a JSON array. The model must include a skin and right hand. Select twins to see both hand grips. Adjust scale, lift, yaw and hand-local XYZ translation and rotation. Preview Idle, Run, Swing and Block. Choose the replacement role, copy the entry and merge it into characters in public/assets/manifest.json. Place the GLB under public/assets/custom with the matching name. Rebuild and reload. The file picker previews locally and never uploads your file. Keep all eight original models in place as fallbacks.
+Open the Arsenal using I, then choose Wardrobe. Select a role to inspect its installed fighter. Change View angle to orbit without changing the exported yaw. After importing a file, changing the role changes the target of your export. Choose Show installed fighter to return to the built-in cast.
+
+Select a local binary GLB or list filenames in public/assets/custom/manifest.json as a JSON array. The model must include a skin and right hand. Select twins to see both hand grips. Adjust scale, lift, yaw and hand-local XYZ translation and rotation. Preview Idle, Run, Swing and Block. Choose the replacement role, copy the entry and merge it into characters in public/assets/manifest.json. Place the GLB under public/assets/custom with the matching name. Rebuild and reload. The file picker previews locally and never uploads your file. Keep all eight original models in place as fallbacks.

@@ -49,6 +49,14 @@ export async function test(page) {
     g.ui.activate('start')
     g.ui.activate('level:1')
     g.begin()
+    const echo = g.contacts.find((q) => q.model === 'Ila')
+    assert(echo && !w.hit(echo.pos.x, echo.pos.z), 'Ila on open ground')
+    h.pos.copy(echo.pos)
+    tick(0.15)
+    assert(g.npc.model === 'Ila' && g.npc.rig === g.assets.rigs.Ila && g.near.kind === 'talk', 'Ila contact')
+    g.interact()
+    assert(g.message.includes('Echo of Ila'), 'Ila dialogue')
+    g.resetAt(j.shrines[0])
     const z = h.pos.z
     testKey('KeyW')
     tick(0.25)
@@ -72,8 +80,7 @@ export async function test(page) {
     g.ui.activate('bind:crescent')
     testKey('KeyY')
     assert(
-      g.input.keys.crescent === 'KeyY' &&
-        JSON.parse(localStorage.getItem('orun5/keys')).crescent === 'KeyY',
+      g.input.keys.crescent === 'KeyY' && JSON.parse(localStorage.getItem('orun5/keys')).crescent === 'KeyY',
       'rebind',
     )
     g.open('Graphics')
@@ -196,6 +203,7 @@ export async function test(page) {
       tick(0.03)
       const pack = c.enemies.filter((e) => e.rec.side === q.id)
       assert(pack.length === (q.type === 'hunt' ? 1 : 2), q.type + ' spawns')
+      assert(pack[0].model === (q.type === 'hunt' ? 'Behemoth' : 'Knight'), q.type + ' role')
       for (const e of pack) c.damage(e, 10000, 100, 1)
       if (q.type === 'ambush')
         for (let i = 0; i < 2; i++) {
@@ -305,6 +313,23 @@ export async function test(page) {
       'humanoid track remap',
     )
     proxy.dispose()
+    const arriving = { ...g.assets, rigs: { ...g.assets.rigs, Nyra: undefined } }
+    const late = new Actor(g.scene, arriving, 'Nyra', h.pos)
+    late.equip(1, 2)
+    late.play('Sword_Regular_A', 1.42, true)
+    late.update(0.19, g.cam)
+    const time = late.motion.time
+    arriving.rigs.Nyra = g.assets.rigs.Nyra
+    late.update(0, g.cam)
+    assert(
+      late.rig === arriving.rigs.Nyra &&
+        late.motion.time === time &&
+        late.motion.timeScale === 1.42 &&
+        late.weapons[1].parent === late.bones.handl &&
+        late.tier === 2,
+      'late rig preserves attack and blades',
+    )
+    late.dispose()
     j.newGame(1)
     e = testFight()
     c.request('swift')
@@ -370,6 +395,49 @@ export async function test(page) {
     assert(e.dead && second.dead && c.sparks === 4 && c.guard === c.maxGuard, 'chain execution')
     g.open('Wardrobe')
     const rigUI = g.calibrator
+    const role = document.querySelector('#role')
+    for (const id of [
+      'Kesara',
+      'Ila',
+      'Irav',
+      'Dara',
+      'Widow',
+      'Vey',
+      'Sova',
+      'Knight',
+      'Nyra',
+      'Behemoth',
+      'Krovath',
+      'Rhaum',
+    ]) {
+      role.value = id
+      role.dispatchEvent(new Event('change'))
+      const a = rigUI.actor,
+        loaded = g.assets.rigs[id]
+      assert(
+        a.model === id &&
+          loaded.source === a.rig.source &&
+          loaded.source !== loaded.base &&
+          a.bones.handl &&
+          a.bones.handr &&
+          a.mats.some((m) => m.map?.image?.width) &&
+          Object.keys(a.animations).length === 29,
+        'installed ' + id,
+      )
+      for (const clip of ['Sprint_Loop', 'Sword_Block', 'Sword_Regular_A']) {
+        a.play(clip, 1, false, true)
+        a.update(0.2, rigUI.cam)
+        a.node.updateMatrixWorld(true)
+        const skin = a.body.getObjectByProperty('isSkinnedMesh', true)
+        skin.skeleton.update()
+        if (!skin.skeleton.boneMatrices.every(Number.isFinite)) throw Error('Invalid pose ' + id + ' ' + clip)
+      }
+    }
+    role.value = 'Kesara'
+    await rigUI.installed()
+    rigUI.info.scale = 1.1
+    rigUI.sync()
+    assert(g.assets.rigs.Kesara.info.scale !== 1.1 && h.body.scale.x !== 1.1, 'preview edits isolated')
     await rigUI.load('Vey.glb', async () => (await fetch('assets/models/Vey.glb')).arrayBuffer())
     rigUI.info.grip.handl.rotation[0] = 1.2
     rigUI.sync()

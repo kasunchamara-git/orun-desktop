@@ -1,25 +1,10 @@
-import { decoder, decodeMap, disposeMaps } from './assets.js'
+import { decoder, decodeMap, disposeMaps, release } from './assets.js'
 import { regions } from './biomes.js'
 import { dist } from './core.js'
 import { Batch } from './geometry.js'
 import { Group } from 'three'
 const MB = 1048576
-export function release(root) {
-  const resources = new Set(),
-    maps = new Set()
-  root.traverse((o) => {
-    if (o.geometry) resources.add(o.geometry)
-    if (o.skeleton) resources.add(o.skeleton)
-    if (o.isInstancedMesh) resources.add(o)
-    for (const m of [].concat(o.material || [])) {
-      resources.add(m)
-      for (const t of Object.values(m)) if (t?.isTexture) maps.add(t)
-    }
-  })
-  root.removeFromParent()
-  resources.forEach((r) => r.dispose())
-  maps.forEach(disposeMaps)
-}
+export { release }
 export function selectEntries(entries, p, active, budget) {
   const desired = new Map()
   const score = (e) => (e.region === active ? 0 : 1000) + (e.x == null ? 0 : dist(p, e))
@@ -142,8 +127,7 @@ export class RegionAssetStreamer {
     }
     const read = async (f) => {
       const r = await fetch(address(f), { signal })
-      if (!r.ok || +r.headers.get('Content-Length') > 256 * MB)
-        throw Error('Missing or oversized pack file')
+      if (!r.ok || +r.headers.get('Content-Length') > 256 * MB) throw Error('Missing or oversized pack file')
       return r
     }
     if (e.kind === 'audio') return { data: address(e.file), dispose() {} }

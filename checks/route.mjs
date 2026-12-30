@@ -27,6 +27,17 @@ const a = {
 const pr = new Province(a),
   j = new Journey(pr),
   w = new World(new T.Scene(), a, { mat: () => new T.MeshStandardMaterial() }, pr, j)
+const { sideRole, storyCast } = await import('../public/game/cast.js')
+assert.deepEqual(
+  j.enemies.slice(0, 10).map((e) => e.model),
+  storyCast,
+)
+for (const e of j.enemies) assert.ok(e.name && a.manifest.characters[e.model], e.model)
+const sideModels = j.quests.filter((q) => q.type !== 'chest').map((q) => sideRole(q, 0))
+for (const name of ['Knight', 'Nyra', 'Behemoth', 'Rhaum', 'Krovath']) {
+  assert.ok(sideModels.includes(name))
+  assert.ok(a.manifest.characters[name])
+}
 const p = j.shrines[0].clone()
 const start = p.clone()
 const seen = new Set()

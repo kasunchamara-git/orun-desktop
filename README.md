@@ -1,14 +1,20 @@
 # Orun · The Debt of Rain
 
-**Desktop Web 0.6** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
+**Desktop Web 0.7** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
 
-![Loom Village](Preview/Loom-Village.jpg)
+![Kesara at the Loom Village shrine](Preview/Kesara.jpg)
 
 The bells brought rain to Orun for the first time in seven years. The village potter has forgotten how to make a cup. Your sister Ila has woven the lost skills into cloth. Travel north as Kesara, release the ten seals and choose what to give up to open the Crown Sluice.
 
+## Meet the new cast
+
+The game includes [12 fitted characters](ASSETS.md#cast-and-encounters) from the [3d-models collection](https://github.com/kasunchamara-git/3d-models). Start a journey and walk about 25 metres north from the opening shrine to find Ila’s echo on the left. Press **G** near her to read her message. The first hunt leads to the Hellforged Behemoth.
+
+To inspect any character while playing, press **I** and select **Wardrobe → Role**. Drag **View angle** to rotate the model. Try **Run**, **Swing** or **Block**, and select a weapon or **Unarmed**. These previews leave your current save and equipment alone.
+
 ## Run on Windows
 
-1. Use **Extract All** on the ZIP. In Antigravity choose **File → Open Folder**. Select the inner **OrunDesktop** folder that contains this README, package.json and PlayWeb.cmd.
+1. Use **Extract All** on the ZIP. In Antigravity choose **File → Open Folder**. Select the extracted **orun-desktop-main** folder that contains this README, package.json and PlayWeb.cmd.
 2. Under **Terminal → New Terminal**, use the profile menu to choose **Command Prompt**. Use Node.js 24 or newer. Check the version in the folder you opened.
 
 ```bat
@@ -102,15 +108,15 @@ The 10 × 10 km map has 100 named places, 20 connected roads, 10 river crossings
 ## What is included
 
 - **public** is the entire deployable game. Everything is served from the same origin in the supplied build.
-- **Preview** contains two direct renders of the game world without the HUD. **Story** contains the atlas and expanded narrative. **References** contains individual character views from the design process.
+- **Preview** includes game renders without the HUD. **Story** contains the atlas and expanded narrative. **References** contains individual character views from the design process.
 - [ASSETS.md](ASSETS.md) explains model overrides, clip mapping, texture channels and optional generators. [PUBLISH.md](PUBLISH.md) covers GitHub, Cloudflare Pages and Vercel. The [credits](public/assets/notices/credits.txt) identify the source assets.
 - **tools** and **checks** contain the server, dependency validation and automated tests. **Workshop** contains optional offline model and terrain source tools.
 
 ## Performance and scope
 
-The campaign uses a streamed terrain grid, repeated modular buildings and props, a limited light pool and a stylized set of eight rigged characters. The concept art is more realistic than the in-game meshes. Story scenes use text and choice cards. Wet highlights use the environment map and local lighting. The game has no online account service. It runs in a desktop WebGL2 browser.
+The campaign uses a streamed terrain grid, repeated modular buildings and props, a limited light pool and 17 character roles. Twelve fitted meshes use the shared animation library, and the eight original rigs remain available for fallback. Robes, hands and large shoulder plates may intersect during fast moves. Story scenes use text and choice cards. Wet highlights use the environment map and local lighting. The game has no online account service. It runs in a desktop WebGL2 browser.
 
-Start with Medium. On integrated graphics, try Low, turn shadows off, and reduce render scale and rain if necessary. Check **Graphics → FPS & frame time** in your own browser. The asset set is roughly 95 MiB before HTTP compression. The first visit can take time on a slower link. The 3 × 3 terrain window streams as you travel. Core assets load first, followed by background rigs and props. Optional regional packs load separately. See [Desktop and asset packs](PACKS.md) for the Electron launch command, budget model, calibration workflow and limits.
+Start with Medium. On integrated graphics, try Low, turn shadows off, and reduce render scale and rain if necessary. Check **Graphics → FPS & frame time** in your own browser. The asset set is roughly 126 MiB before HTTP compression. The first visit can take time on a slower link. The 3 × 3 terrain window streams as you travel. Core assets load first, followed by background rigs and props. Optional regional packs load separately. See [Desktop and asset packs](PACKS.md) for the Electron launch command, budget model, calibration workflow and limits.
 
 ## Run checks
 

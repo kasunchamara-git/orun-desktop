@@ -1,15 +1,18 @@
 import * as T from 'three'
-import { decoder, bossRoles } from './assets.js'
+import { decoder, release } from './assets.js'
+import { fallbackRoles, unarmed } from './cast.js'
 import { Actor, bones } from './actors.js'
 import { V } from './core.js'
-import { release } from './streaming.js'
 export const panel = `<section id="calibration"><div><canvas width="420" height="506"></canvas></div><div>
 <div class="sub">Preview only · radians and model units</div>
-<label>Replace <select id="role"></select></label><label>Local GLB<input id="file" type="file" accept=".glb"></label>
+<label>Role <select id="role"></select></label>
+<button id="installed">Show installed fighter</button>
+<label>View angle <input type="range" id="viewAngle" min="-180" max="180" step="1" value="0"></label>
+<label>Local GLB<input id="file" type="file" accept=".glb"></label>
 <label>Custom library<select id="library"><option value="">Choose model</option></select></label>
-<label>Animation<select id="pose"><option value="Sword_Idle">Idle</option><option value="Sprint_Loop">Run</option><option value="Sword_Regular_A">Swing</option><option value="Sword_Block">Block</option></select></label>
-<label>Weapon<select id="blade"><option>Katana</option><option selected>Twins</option><option>Odachi</option><option>Spear</option></select></label>
-<p id="result">Preview the fallback rig or load an embedded GLB.</p><div id="offsets"></div>
+<label>Animation<select id="pose"><option value="Idle_Loop">Relaxed</option><option value="Sword_Idle" selected>Guard stance</option><option value="Sprint_Loop">Run</option><option value="Sword_Regular_A">Swing</option><option value="Sword_Block">Block</option></select></label>
+<label>Weapon<select id="blade"><option>Katana</option><option selected>Twins</option><option>Odachi</option><option>Spear</option><option>Unarmed</option></select></label>
+<p id="result">Choose an installed fighter or load an embedded GLB.</p><div id="offsets"></div>
 <p>Copy your file to public/assets/custom and merge this entry into characters in assets/manifest.json.</p>
 <textarea readonly id="snippet"></textarea><button id="copyRig">Copy entry</button></div></section>`
 export function rigDefaults(file) {
@@ -41,7 +44,7 @@ export class Calibrator {
     const key = new T.DirectionalLight(0xffe1c5, 2.4)
     key.position.set(2, 4, 2)
     this.scene.add(new T.HemisphereLight(0xc7edff, 0xd8bb9c, 1.9), key)
-    for (const k of Object.keys({ ...g.assets.manifest.characters, ...bossRoles }))
+    for (const k of Object.keys({ ...g.assets.manifest.characters, ...fallbackRoles }))
       $('role').add(new Option(k, k))
     $('role').value = 'Kesara'
     fetch('assets/custom/manifest.json')
@@ -58,7 +61,11 @@ export class Calibrator {
       const f = e.target.value
       if (f) this.load(f, async () => (await fetch('assets/custom/' + encodeURIComponent(f))).arrayBuffer())
     }
-    $('role').onchange = () => this.sync()
+    $('role').onchange = () => (this.model ? this.sync() : this.installed())
+    $('installed').onclick = () => this.installed()
+    $('viewAngle').oninput = () => {
+      this.actor.facing = (Number($('viewAngle').value) * Math.PI) / 180
+    }
     $('pose').onchange = () => this.actor.play($('pose').value, 1, false, true)
     $('blade').onchange = () => this.sync()
     $('copyRig').onclick = async () => {
@@ -69,7 +76,24 @@ export class Calibrator {
         $('snippet').select()
       }
     }
-    this.show(null, 'models/Kesara.glb')
+    this.installed()
+  }
+  async installed() {
+    const ticket = (this.ticket = Symbol())
+    const $ = this.$,
+      id = $('role').value,
+      a = this.g.assets
+    $('result').textContent = 'Loading ' + id + '…'
+    try {
+      const active = a.rigs[id] || (await a.ensureRig(id))
+      if (ticket !== this.ticket || this.closed || !active) return
+      $('file').value = $('library').value = ''
+      $('pose').value = unarmed.has(id) ? 'Idle_Loop' : 'Sword_Idle'
+      $('blade').selectedIndex = unarmed.has(id) ? 4 : id === 'Nyra' || id === 'Nila' ? 1 : 0
+      this.show(null, active.info.file, active, id)
+    } catch (error) {
+      if (ticket === this.ticket && !this.closed) $('result').textContent = error.message
+    }
   }
   async load(name, read) {
     const ticket = (this.ticket = Symbol())
@@ -94,20 +118,23 @@ export class Calibrator {
       }
       this.show(model, 'custom/' + name)
     } catch (e) {
-      if (!this.closed) this.$('result').textContent = e.message
+      if (!this.closed && ticket === this.ticket) this.$('result').textContent = e.message
     }
   }
-  show(model, file) {
+  show(model, file, installed, id = 'Kesara') {
     const $ = this.$,
       a = this.g.assets
     this.actor?.dispose()
     if (this.model) release(this.model.scene)
     this.model = model
-    const info = (this.info = rigDefaults(file))
-    if (!model) info.profile = 'orun'
-    const rig = { base: a.rigs.Kesara.base, source: model || a.rigs.Kesara.base, info }
-    this.actor = new Actor(this.scene, { ...a, rigs: { ...a.rigs, Kesara: rig } }, 'Kesara', V())
-    this.actor.facing = 0
+    const defaults = rigDefaults(file)
+    const info = (this.info = { ...defaults, ...structuredClone(installed?.info || {}) })
+    for (const hand of ['handl', 'handr']) info.grip[hand] = { ...defaults.grip[hand], ...info.grip[hand] }
+    // Only local imports are owned by this preview. Installed models and
+    // textures remain shared, calibration edits live in the cloned info.
+    const rig = { base: installed?.base || a.rigs.Kesara.base, source: model || installed.source, info }
+    this.actor = new Actor(this.scene, { ...a, rigs: { ...a.rigs, [id]: rig } }, id, V())
+    this.actor.facing = (Number($('viewAngle').value) * Math.PI) / 180
     this.actor.play($('pose').value)
     $('offsets').replaceChildren()
     const field = (label, obj, key) => {
@@ -142,11 +169,9 @@ export class Calibrator {
     a.body.scale.copy(a.rig.source.scene.scale).multiplyScalar(info.scale)
     a.body.rotation.y = info.yaw
     a.body.position.y = info.lift
-    a.equip($('blade').selectedIndex)
-    if (!this.model) {
-      $('snippet').value = 'Load a custom rig to export its entry.'
-      return
-    }
+    const blade = $('blade').selectedIndex
+    a.equip(blade === 4 ? 0 : blade)
+    if (blade === 4) a.weapons[0].visible = false
     $('snippet').value = JSON.stringify({ [$('role').value]: info }, null, 2)
       .slice(1, -1)
       .trim()
