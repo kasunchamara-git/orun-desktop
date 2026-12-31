@@ -1,3 +1,4 @@
+import { daylight } from './daylight.js'
 import { biome } from './biomes.js'
 import * as T from 'three'
 import { FXAAShader } from '../vendor/shaders/FXAAShader.js'
@@ -60,17 +61,19 @@ export class Renderer {
     this.scene = new T.Scene()
     this.cam = new T.PerspectiveCamera(57, 1, 0.064, 315)
     const scene = this.scene
-    scene.background = new T.Color(0x101920)
-    scene.fog = new T.FogExp2(0x101920, 0.024)
+    scene.background = new T.Color(0xb9d8db)
+    scene.fog = new T.FogExp2(0xb9d8db, 0.024)
     scene.environment = sky
-    scene.environmentIntensity = 0.35
-    const sun = (this.sun = new T.DirectionalLight(0x9dcaff, 1.82))
+    scene.environmentIntensity = 0.68
+    this.sky = daylight(scene.fog.color)
+    scene.add(this.sky)
+    const sun = (this.sun = new T.DirectionalLight(0xffe5be, 3.12))
     sun.shadow.bias = -0.00034
     sun.shadow.normalBias = 0.032
     sun.shadow.radius = 2
     Object.assign(sun.shadow.camera, { top: 21, bottom: -21, left: -21, right: 21, near: 1, far: 88 })
     sun.shadow.camera.updateProjectionMatrix()
-    scene.add(sun, sun.target, new T.HemisphereLight(0xa6c8e5, 0x514749, 0.58))
+    scene.add(sun, sun.target, new T.HemisphereLight(0xc5e2ff, 0x988273, 1.36))
     this.rim = new T.PointLight(0x8cd2ff, 8, 6, 1.8)
     scene.add(this.rim)
     const hdr = r.extensions.has('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType
@@ -131,7 +134,7 @@ export class Renderer {
     const un = this.mix.uniforms
     un.resolution.value.set(1 / w, 1 / h)
     for (const k of ['bloom', 'vignette', 'aa']) un[k].value = s[k]
-    this.scene.fog.density = s.fog === 1 ? 0.0196 : 0.0168
+    this.scene.fog.density = s.fog === 1 ? 0.0124 : 0.0103
     sun.castShadow = r.shadowMap.enabled = s.shadows > 0
     if (s.shadows && sun.shadow.mapSize.x !== s.shadows) {
       sun.shadow.map?.dispose()
@@ -148,9 +151,11 @@ export class Renderer {
     this.mix.uniforms.clock.value = performance.now() * 0.001
     this.mix.uniforms.ink.value = ink
     const { r, cam, scene, sun, copy, quad } = this
-    sun.position.copy(p).add(V(-18, 32, -18))
+    sun.position.copy(p).add(V(-21, 29, -13))
     sun.target.position.copy(p)
     this.rim.position.copy(p).add(V(-1, 2.54, 1.14))
+    this.sky.position.copy(cam.position)
+    this.sky.material.uniforms.clock.value = this.mix.uniforms.clock.value
     r.setRenderTarget(this.base)
     r.render(scene, cam)
     this.totalCalls = r.info.render.calls

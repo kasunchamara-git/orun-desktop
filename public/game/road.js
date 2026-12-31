@@ -1,9 +1,11 @@
+import { ridges, relief } from './ridges.js'
 import { V, at, dist, clamp } from './core.js'
 export class Province {
   constructor(a) {
     this.data = a.routes
     this.legend = a.legend
     this.grid = new Uint8Array(a.orun)
+    this.hills = ridges(this)
     this.edges = []
     this.nodes = new Map()
     const node = (row) => {
@@ -42,6 +44,8 @@ export class Province {
     return this.data.bridges.some((q) => Math.abs(x - q) < 3.8)
   }
   height(x, z) {
+    const ridge = this.ridgeAt(x, z)
+    if (ridge) return this.sample(x, z) + relief(ridge, x, z)
     return Math.abs(z) < 20 && this.bridge(x) ? 2.28 + 1.4 * (1 - (z * z) / 400) : this.sample(x, z)
   }
   point(x, z) {

@@ -1,3 +1,4 @@
+import { unpack } from './footwork.js'
 import { fallbackRoles } from './cast.js'
 import * as T from 'three'
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js'
@@ -176,6 +177,12 @@ export async function loadAssets(progress) {
       await fn()
       if (!delay) progress(++finished / jobs.length)
     })
+  queue(async () => {
+    assets.extra = unpack(await get('footwork.json', 'json'))
+  })
+  queue(async () => {
+    assets.courts = await get('courts.json', 'json')
+  })
   for (const k of ['routes', 'legend', 'orun'])
     queue(
       async () =>

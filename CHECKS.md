@@ -2,7 +2,17 @@
 
 This build was exercised on Linux in Chromium with WebGL2 software rendering. The browser test harness inspected actual WebGL output, console messages and network responses. Hardware frame rate, controller support, mobile devices and external hosting were outside the test scope. Play with mouse and keyboard.
 
-## What was verified
+## Highroads 0.8
+
+- A clean source checkout passed the core build, road simulation and 144 gameplay assertions in Chromium. The public folder measured 128.3 MiB before the HD install.
+- The simulator checked 100 different site plans and 100 distinct, safe terrain peaks. Ten story destinations, the main crossing and shrine routes passed with physical road collision enabled.
+- In Chromium the player reached the Loom summit from partway up the slope using movement inputs. The check covers the climb animation, positive elevation change, arrival and exactly one reward on revisiting. Both new contacts offered the expected map pin. A sprint slide, heel kick, leap height and diving cut passed state and contact checks.
+- The full install was regenerated from a clean source tree. Both runs produced 100 unique files with matching hashes per site. The bank measured 11,744,051,200 bytes and the full public folder measured 11,328.3 MiB. Verification read every file.
+- The HD browser run loaded the 112 MiB source for Loom Village, applied its 1024-pixel maps and released both textures, then rendered the Thunder Pine maps at 4096. The final harness completed with no reported browser errors or failed HTTP requests.
+- A separate preview run failed when two software-rendered Chromium sessions overlapped. The loader now filters the HTTP stream in row groups. A subsequent single-session tour rendered all four preview locations. Concurrent software-rendered sessions and hardware performance remain unverified.
+- The previews show the game canvas before the final adjustment to distant mountain heights and regional foliage. They omit the HTML HUD. The browser harness accelerates encounters and manually advances frame time. A human playthrough is still needed to judge animation contact and difficulty.
+
+## Earlier release checks
 
 - The static site validation covered local paths, glTF sidecars, import resolution for the shipped modules, animation and scene data, and file name case.
 - The main road simulation moved in half-metre steps with world collision enabled and no enemies. It visited each of the ten story targets and all ten main road shrines in sequence over approximately 10,052 metres. A second check computed routes to every landmark, shrine, quest and memory. The second check covers route calculation. Individual off-road approaches need a play session.

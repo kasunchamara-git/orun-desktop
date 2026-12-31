@@ -13,3 +13,4 @@ public/assets/packs/*/*
 !public/assets/packs/*/manifest.json
 public/assets/custom/*
 !public/assets/custom/manifest.json
+public/assets/stonework/

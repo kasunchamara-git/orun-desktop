@@ -1,3 +1,4 @@
+import { Stonework } from './stonework.js'
 import { RegionAssetStreamer } from './streaming.js'
 import { initCodecs, closeCodecs, rainForce, setCap } from './assets.js'
 import { V, dir, angle, delta, dist, nearest, store, clamp } from './core.js'
@@ -40,12 +41,29 @@ class Game {
       model: 'Ila',
       text: 'Echo of Ila   /   Two knocks, a breath, then one. Even under the water I’ll know it’s you.',
     })
+    this.contacts.push(
+      {
+        pos: this.pr.point(2.18, 4616),
+        model: 'Anji',
+        summit: 95,
+        text: 'Anji   /   My sister tied indigo to the eastern ridge. Hold your climbing grip and follow the flags. Her parcel is yours.',
+      },
+      {
+        pos: this.pr.point(-86.1, 32),
+        model: 'Varuk',
+        summit: this.pr.hills.reduce((best, h) =>
+          Math.hypot(h.x + 88, h.z - 32) < Math.hypot(best.x + 88, best.z - 32) ? h : best,
+        ).id,
+        text: 'Varuk   /   The spillway took our footpath. I marked the high ground. On the road, leap and cut before your feet touch stone.',
+      },
+    )
     this.fx = new Effects(this.scene, this.world)
     this.course = []
     this.waves = []
     this.menu = 'Home'
     this.combat = new Combat(this)
     this.input = new Input(this)
+    this.stonework = new Stonework(this)
     this.streamer = new RegionAssetStreamer(this)
     this.ui = new UI(this)
     this.time = 0
@@ -77,7 +95,8 @@ class Game {
             this.streamer.active +
             ' · pack estimate ' +
             this.streamer.mib +
-            ' MiB'
+            ' MiB' +
+            (this.stonework.material ? ' · Court ' + this.stonework.cap : '')
         this.frames = 0
         this.sample = 0
       }
@@ -300,7 +319,13 @@ class Game {
       this.contact = person
       if (person) {
         this.npc = new Actor(this.scene, this.assets, person.model, person.pos)
-        this.npc.play('Idle_Loop')
+        this.npc.play(
+          person.model === 'Varuk'
+            ? 'Idle_FoldArms_Loop'
+            : person.model === 'Anji'
+              ? 'Idle_Talking_Loop'
+              : 'Idle_Loop',
+        )
         if (person.model === 'Ila') this.sound.fx('whisper', person.pos)
       }
     }
@@ -356,6 +381,19 @@ class Game {
     this.sound.fx('bell')
     if (kind === 'sealed') return
     if (kind === 'talk') {
+      const hill = this.pr.hills[this.contact.summit]
+      if (hill) {
+        if (this.j.data.summits.includes(hill.id)) {
+          this.note(
+            this.contact.model === 'Anji'
+              ? 'Anji   /   You found her flag. Now carry her name downriver.'
+              : 'Varuk   /   You have seen the drowned road. Tell the ferryman where it ends.',
+            5800,
+          )
+          return
+        }
+        this.j.mark(this.pr.point(hill.x, hill.z), hill.name + ' · summit')
+      }
       this.note(this.contact.text, 5800)
       return
     }
@@ -401,6 +439,9 @@ class Game {
     const r = cinematic ? 2.6 : focus ? 4.75 : 3.78
     const center = p.clone().add(V(0, cinematic ? 1.1 : 1.4, 0)),
       right = dir(yaw - Math.PI / 2)
+    const lift = Math.max(0, this.hero.body.position.y - this.hero.baseLift)
+    this.viewLift = (this.viewLift || 0) + (0.41 * lift - (this.viewLift || 0)) * (1 - Math.exp(-dt * 13))
+    center.y += this.viewLift
     const flank =
       focus &&
       nearest(
@@ -458,6 +499,7 @@ class Game {
     this.time += dt
     this.simulate(dt)
     this.camera(dt)
+    this.stonework.update(this.hero.pos, this.cfg.cap)
     this.streamer.update(this.hero.pos, this.cfg.cap)
     this.sound.update(this, dt)
     this.fx.plumes(this.time, this.hero.pos)
@@ -474,6 +516,7 @@ class Game {
   }
   dispose() {
     this.disposed = true
+    this.stonework.clear()
     this.streamer.dispose()
     closeCodecs()
     this.calibrator?.dispose()

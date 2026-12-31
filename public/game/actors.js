@@ -1,3 +1,4 @@
+import { pose } from './footwork.js'
 import * as T from 'three'
 import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { V, add, glow, detach } from './core.js'
@@ -6,6 +7,8 @@ import { weaponMesh } from './weapon.js'
 import { hoop } from './geometry.js'
 const clampTime = (time, duration) => Math.max(0, Math.min(time, duration * 0.62))
 const palette = {
+  Anji: [0x192950, 0xf6ac30, 0x3b3142, 0xc7924b],
+  Varuk: [0x194f52, 0x9b271c, 0x88492d, 0xf1b85c],
   Kesara: [0x16212b, 0xb21610, 0x171e26, 0xbfa071],
   Nila: [0x16222b, 0x146575, 0x131b29, 0xbe9354],
   Vey: [0x202732, 0x58100e, 0x3c4651, 0xb1986d],
@@ -15,6 +18,7 @@ const palette = {
   Storm: [0x1b1124, 0x9462fe, 0x1e1f2a, 0xc5d8d6],
   Tavi: [0x2b484b, 0xdb9032, 0x272433, 0xceaa5a],
 }
+const stockDyeIDs = new WeakMap()
 const builtinClips = new WeakMap()
 function robe(obj, id, a) {
   const g = obj.geometry,
@@ -171,7 +175,7 @@ function clips(asset, rig) {
   if (cache && cache.version === asset.revision) return cache.map
   const map = {},
     isNative = ['orun', 'bound'].includes(rig.info.profile)
-  for (const clip of asset.rigs.Kesara.base.animations) {
+  for (const clip of [...asset.rigs.Kesara.base.animations, ...(asset.extra || [])]) {
     const external = (asset.regional || asset.motions)[clip.name]
     const named = rig.source.animations.find((t) => t.name === (rig.info.clips?.[clip.name] || clip.name))
     const base = isNative ? clip : adapt(clip, asset.rigs.Kesara.base.scene, rig.source.scene)
@@ -192,6 +196,7 @@ const shade = new T.ShaderMaterial({
 const plane = new T.PlaneGeometry(1.58, 1.21)
 export class Actor {
   constructor(scene, asset, id, pos, scale = 1) {
+    this.offsets = []
     this.model = id
     this.node = new T.Group()
     scene.add(this.node)
@@ -226,13 +231,27 @@ export class Actor {
     this.body.scale.multiplyScalar((rig.info.scale || 1) * scale)
     this.body.position.y = rig.info.lift || 0
     this.node.add(this.body)
-    const paletteKey =
-      Object.keys(asset.rigs).find((k) => asset.rigs[k].base === rig.base && palette[k]) || 'Vey'
+    const localColors = ['Anji', 'Varuk'].includes(this.model) && rig.info.profile === 'orun'
+    this.personalMeshes = []
+    const paletteKey = localColors
+      ? this.model
+      : Object.keys(asset.rigs).find((k) => asset.rigs[k].base === rig.base && palette[k]) || 'Vey'
     this.mats = []
     this.body.traverse((o) => {
       if (!o.isMesh) return
-      if (rig.info.profile === 'orun') robe(o, paletteKey, asset)
-      else o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone()
+      if (rig.info.profile === 'orun') {
+        // The palette is encoded in the stock geometry's color attribute.
+        // Keep unpainted IDs for the independent courier and warden variants.
+        const source = o.geometry
+        if (!stockDyeIDs.has(source)) stockDyeIDs.set(source, source.getAttribute('color').clone())
+        if (localColors) {
+          const g = (o.geometry = source.clone())
+          g.setAttribute('color', stockDyeIDs.get(source).clone())
+          g.deleteAttribute('uv')
+          this.personalMeshes.push(g)
+        }
+        robe(o, paletteKey, asset)
+      } else o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone()
       o.frustumCulled = false
       o.castShadow = true
       for (const mat of [].concat(o.material)) {
@@ -256,6 +275,7 @@ export class Actor {
   removeRig() {
     this.mixer.stopAllAction()
     this.mixer.uncacheRoot(this.body)
+    this.personalMeshes.forEach((g) => g.dispose())
     this.mats.forEach((m) => m.dispose())
     detach(this.body)
   }
@@ -298,14 +318,22 @@ export class Actor {
     if (!clip) return
     this.clipName = name
     const action = this.mixer.clipAction(clip)
-    if (action === this.motion && !restart) return
+    if (action === this.motion && !restart) {
+      if (!once) action.setEffectiveTimeScale(rate)
+      return
+    }
+    const gait = /^(Walk_|Jog_|Sprint_|Crouch_Fwd)/.test(name)
+    const sync = gait && this.motion && /^(Walk_|Jog_|Sprint_|Crouch_Fwd)/.test(this.motion.getClip().name)
+    const phase = sync ? this.motion.time / this.motion.getClip().duration : rate < 0 ? 0.999 : 0
     action
       .reset()
       .setEffectiveWeight(1)
       .setEffectiveTimeScale(rate)
       .setLoop(once ? T.LoopOnce : T.LoopRepeat, once ? 1 : Infinity)
+    action.time = phase * clip.duration
     action.clampWhenFinished = once
-    if (this.motion && this.motion !== action) this.motion.crossFadeTo(action, 0.078, false)
+    if (this.motion && this.motion !== action)
+      this.motion.crossFadeTo(action, gait ? 0.119 : once ? 0.062 : 0.092, false)
     action.play()
     this.motion = action
   }
@@ -342,7 +370,10 @@ export class Actor {
       this.play(name || 'Sword_Idle', timeScale, loop === T.LoopOnce)
       if (this.motion) this.motion.time = time || 0
     }
+    for (const [bone, rotation] of this.offsets) bone.quaternion.copy(rotation)
+    this.offsets.length = 0
     this.mixer.update(dt)
+    pose(this, dt)
     this.flash = Math.max(0, this.flash - dt * 6)
     for (const m of this.mats)
       if (m.emissive) m.emissive.copy(m.userData.restColor).addScalar(this.flash * 0.48)

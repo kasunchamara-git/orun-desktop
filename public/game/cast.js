@@ -1,5 +1,7 @@
 // Each role keeps a stock body available if its independent file is absent.
 export const fallbackRoles = {
+  Anji: 'Nila',
+  Varuk: 'Vey',
   Dara: 'Vey',
   Widow: 'Thorn',
   Irav: 'Rahu',
@@ -23,7 +25,18 @@ export const hunts = [
   'Krovath',
   'Rhaum',
 ]
-export const unarmed = new Set(['Ila', 'Tavi', 'Behemoth', 'Krovath', 'Rhaum', 'Thorn', 'Storm', 'Rahu'])
+export const unarmed = new Set([
+  'Anji',
+  'Varuk',
+  'Ila',
+  'Tavi',
+  'Behemoth',
+  'Krovath',
+  'Rhaum',
+  'Thorn',
+  'Storm',
+  'Rahu',
+])
 const patrols = {
   0: ['Nila', 'Reed assassin'],
   1: ['Knight', 'Bronze guard'],

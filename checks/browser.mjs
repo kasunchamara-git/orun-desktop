@@ -77,12 +77,7 @@ try {
     if (map === g.assets.maps.wood[0] || map.image.width > 1024) throw Error('Texture replacement failed')
     map.addEventListener('dispose', () => (disposed = true))
     s.update(g.pr.point(0, -4000), 1024)
-    if (
-      !disposed ||
-      s.live.size ||
-      g.sound.regional.phase2 ||
-      g.world.m.timber.map !== g.assets.maps.wood[0]
-    )
+    if (!disposed || s.live.size || g.sound.regional.phase2 || g.world.m.timber.map !== g.assets.maps.wood[0])
       throw Error('Pack not released')
     console.log('Streamed real assets and released the regional map')
   })
@@ -101,6 +96,32 @@ try {
     gl.readPixels(45, 50, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
     if (!pixels[3] || gl.getError() !== gl.NO_ERROR) throw Error('WebGL output failed')
   })
+  const hd = await p.evaluate(async () => {
+    const g = await (await import('./game/main.js')).ready
+    if (!g.assets.courts?.hashes?.[95]) return false
+    const s = g.stonework
+    s.update(g.j.locations[95], 1024)
+    for (let i = 0; i < 500 && !s.material; i++) await new Promise((r) => setTimeout(r, 40))
+    if (!s.material || s.material.map.image.width !== 1024) throw Error('Courtyard texture load')
+    s.update(g.j.locations[95], 1024)
+    if ([...g.world.tiles.values()].some((t) => t.pavement.material[0] !== s.material))
+      throw Error('Surface binding')
+    g.display.render(g.hero.pos, 0)
+    let disposed = 0
+    for (const map of [s.material.map, s.material.normalMap])
+      map.addEventListener('dispose', () => disposed++)
+    s.update({ x: 0, z: 0 }, 1024)
+    if (s.material || disposed !== 2) throw Error('Surface release')
+    s.update(g.j.locations[32], 4096)
+    for (let i = 0; i < 500 && !s.material; i++) await new Promise((r) => setTimeout(r, 40))
+    if (s.material?.normalMap.image.width !== 4096) throw Error('Full-resolution relief missing')
+    s.update(g.j.locations[32], 4096)
+    g.display.render(g.hero.pos, 0)
+    if (g.display.r.getContext().getError() !== 0) throw Error('4K render failed')
+    s.clear()
+    return true
+  })
+  console.log(hd ? 'Streamed, rendered and released a 112 MiB courtyard' : 'Core paving active')
   assert.deepEqual(errors, [])
   console.log('WebGL2 draw verified. No browser errors or HTTP failures.')
 } finally {

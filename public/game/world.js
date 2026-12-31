@@ -1,3 +1,5 @@
+import { town, verge } from './towns.js'
+import { summit } from './ridges.js'
 import { district, wharf, vault } from './architecture.js'
 import { river, mist } from './weather.js'
 import { rainTime } from './assets.js'
@@ -62,6 +64,16 @@ export class World {
 transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
         )
     }
+    const dyes = new Map()
+    this.fabric = (tint) => {
+      if (!dyes.has(tint)) {
+        const mat = this.m.silk.clone()
+        mat.color.setHex(tint)
+        mat.onBeforeCompile = this.m.silk.onBeforeCompile
+        dyes.set(tint, mat)
+      }
+      return dyes.get(tint)
+    }
     this.mist = mist()
     scene.add(this.mist)
     this.points = Array.from({ length: 14 }, () => {
@@ -97,11 +109,12 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
   height(x, z) {
     return this.province.height(x, z)
   }
-  hit(x, z, pad = 0.34, ignore = null) {
+  hit(x, z, pad = 0.34, ignore = null, vault = false) {
     if (!this.province.safe(x, z)) return true
     for (const c of this.solid)
       if (
         c !== ignore &&
+        !(vault && c.vaultable) &&
         !c.dead &&
         Math.abs(c.x - x) < c.r + pad &&
         Math.abs(c.z - z) < c.r + pad &&
@@ -110,13 +123,13 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
         return true
     return false
   }
-  move(pos, d) {
+  move(pos, d, vault = false) {
     let n = Math.max(1, Math.ceil(d.length() / 0.27))
     for (let i = 0; i < n; i++) {
       const x = pos.x + d.x / n,
         z = pos.z + d.z / n
-      if (!this.hit(x, pos.z)) pos.x = x
-      if (!this.hit(pos.x, z)) pos.z = z
+      if (!this.hit(x, pos.z, 0.34, null, vault)) pos.x = x
+      if (!this.hit(pos.x, z, 0.34, null, vault)) pos.z = z
     }
     pos.y = this.height(pos.x, pos.z)
   }
@@ -346,6 +359,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       b = new Batch(root, a),
       r = rng(2221 + tx * 13391 + tz * 7)
     const t = {
+      buildings: [],
       root,
       b,
       wheels: [],
@@ -357,20 +371,24 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       items: [],
       ground: [],
     }
-    const clearance = (x, z, r) => !this.seeds.some((s) => Math.hypot(s.x - x, s.z - z) < r)
+    const clearance = (x, z, r) =>
+      !pr.ridgeAt(x, z) && !this.seeds.some((s) => Math.hypot(s.x - x, s.z - z) < r)
     const within = (x, z) => x >= x0 && x < x0 + W && z >= z0 && z < z0 + W
+    const res = pr.hills.some((h) => Math.hypot(h.x - x0 - 40, h.z - z0 - 40) < 94) ? W : W / 2
     const floor = surface(
-      W / 2,
-      W / 2,
+      res,
+      res,
       (u, v) => {
         const x = x0 + W * u,
           z = z0 + W * v
-        return [x, pr.sample(x, z), z]
+        return [x, pr.ridgeAt(x, z) ? pr.height(x, z) : pr.sample(x, z), z]
       },
       W / 3.6,
       W / 3.6,
     )
-    const indices = [[], []],
+    const uv = floor.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + x0 / 3.6, uv.getY(i) + z0 / 3.6)
+    const indices = [[], [], []],
       orig = floor.index.array,
       pts = floor.attributes.position
     for (let i = 0; i < orig.length; i += 3) {
@@ -379,12 +397,14 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
         c = orig[i + 2],
         x = (pts.getX(a) + pts.getX(b) + pts.getX(c)) / 3,
         z = (pts.getZ(a) + pts.getZ(b) + pts.getZ(c)) / 3
-      indices[pr.sample(x, z, 1) < 5.9 ? 0 : 1].push(a, b, c)
+      indices[pr.ridgeAt(x, z) ? 2 : pr.sample(x, z, 1) < 5.9 ? 0 : 1].push(a, b, c)
     }
     floor.setIndex(indices.flat())
     floor.addGroup(0, indices[0].length, 0)
     floor.addGroup(indices[0].length, indices[1].length, 1)
-    const ground = add(root, floor, [m.paving, m.mud])
+    floor.addGroup(indices[0].length + indices[1].length, indices[2].length, 2)
+    const ground = add(root, floor, [m.paving, m.mud, m.wall])
+    t.pavement = ground
     ground.receiveShadow = true
     t.ground.push(floor)
     for (const [x, z, name] of a.routes.sites) {
@@ -395,29 +415,9 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
         index = along.findIndex((k) => k[0] === x && k[1] === z)
       const next = along[index + 1] || [x, z - 40]
       const heading = index === -1 ? 0 : Math.atan2(x - next[0], z - next[1])
-      for (const sign of [-1, 1]) {
-        for (let k = -2; k <= 2; k++) {
-          let dx = x + sign * (14 + r() * 4),
-            dz = z + k * 17 + sign * 2
-          if (id === 95 && k > 0) continue
-          if (pr.sample(dx, dz, 1) < 8 || !clearance(dx, dz, 6.5)) continue
-          this.pagoda(b, dx, pr.height(dx, dz), dz, 1 + ((id + Math.abs(k) + sign + 20) % 3), 9 + r() * 3)
-          this.block(t, dx, dz, 4.3)
-        }
-        for (let j = 1; j <= 8; j++) {
-          const dx = x + sign * (6.8 + Math.sin(j) * 0.63),
-            dz = z + j * 4.77
-          if (pr.sample(dx, dz, 1) > 3.5) this.lantern(t, dx, pr.height(dx, dz), dz, true)
-        }
-        const sx = x + sign * 12,
-          sz = z - 11
-        b.prop('idol', sx, pr.height(sx, sz), sz, 12, -sign * 1.57)
-        this.gate(t, x + sign * 23, pr.height(x + sign * 23, z + 6), z + 6, PI * 0.5, true, 6.8)
-      }
-      this.gate(t, x, y, z, heading, id % 4 === 0, 10)
-      if (index !== -1 && clearance(x + 32, z - 37, 9))
-        this.pagoda(b, x + 32, pr.height(x + 32, z - 37), z - 37, 4 + (index % 3), 14)
+      town(this, t, x, z, id, heading, clearance)
     }
+    for (const h of pr.hills) if (within(h.x, h.z)) summit(this, t, h)
     // A hand-placed approach keeps the first street readable from the shrine.
     if (within(0, 4648)) {
       this.gate(t, 0, pr.height(0, 4631), 4631, 0)
@@ -426,7 +426,9 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
           const x = s * (11.2 + 1.34 * Math.cos(j)),
             z = 4642 - j * 13.47,
             y = pr.height(x, z)
-          this.pagoda(b, x, y, z, j % 3 === 0 ? 3 : 1 + (j % 2), 8.2)
+          if ((j + (s > 0 ? 1 : 0)) % 3 === 0) this.pagoda(b, x, y, z, 2 + (j % 2), 8.2)
+          else if (j % 2) district(this, t, pr.point(x, z), s < 0 ? PI / 2 : -PI / 2, j)
+          else b.prop('tree', x, y - 0.1, z, 2.2, j)
           this.block(t, x, z, 3.31)
           const xx = s * 5.77
           b.item(pole, m.red, xx, y + 2.16, z, 0.145, 4.37, 0.145)
@@ -476,14 +478,26 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       } else if (i % 9 === 0 && d > 10) {
         b.prop(i % 2 ? 'tree' : 'pine', x, y - 0.23, z, 1.93 * size, r() * 6.28)
         this.block(t, x, z, 0.4)
-      } else if (i % 5 === 0 && d > 8) {
+      } else if (i % 5 === 0 && d > 8 && (z > 1000 || (Math.abs(z) < 1000 && i % 2 === 0))) {
         for (let k = 0; k < 6; k++) {
           const px = x + Math.cos(k * 5) * 1.42,
             pz = z + Math.sin(k * 5) * 1.39
-          this.bamboo(t, px, pr.sample(px, pz), pz, size * (0.77 + r() * 0.36), r() * 6)
+          this.bamboo(t, px, pr.height(px, pz), pz, size * (0.77 + r() * 0.36), r() * 6)
+        }
+      } else if (i % 5 === 0 && d > 8 && z < -1000) {
+        if (z >= -3000) b.prop('pine', x, y - 0.1, z, size * 1.57, r() * 6.28)
+        else {
+          b.prop('log', x, y - 0.13, z, size * 1.33, r() * 6.28)
+          b.prop('boulder', x + 0.6, y - 0.15, z, size * 1.73, r() * 6.28)
         }
       } else if (i % 3 === 0) b.prop(i % 2 ? 'fern' : 'shrub', x, y - 0.043, z, size * 2, r() * 6)
       else if (i % 2) b.prop('boulder', x, y - 0.19, z, 3.35 * size, r() * 6)
+    }
+    for (let i = 0; i < 95; i++) {
+      const x = x0 + r() * W,
+        z = z0 + r() * W,
+        d = pr.sample(x, z, 1)
+      if (d > 4.9 && d < 12 && Math.abs(z) > 19) verge(this, t, x, z, r)
     }
     // Leaf litter follows road margins. The same two-sided leaf mesh is shared by every tile.
     for (let i = 0; i < 310; i++) {
@@ -539,18 +553,27 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       const { x, z } = q.pos,
         sign = Math.sign(x - this.state.enemies[q.id >> 1].pos.x)
       const ruin = q.type === 'hunt'
+      const banner = this.fabric([0x963127, 0x236160, 0xd28c42, 0x545380, 0x6b824c][q.id % 5])
+      const radius = 7.7 + (q.id % 4) * 0.59
+      const stagger = q.type === 'duel' ? 0 : (q.id % 3) + 1
       this.gate(t, x - sign * 7.1, this.height(x - sign * 7.1, z), z, PI * 0.5, ruin, 8)
       for (const side of [-1, 1]) {
-        const az = z + side * 8.3
+        const az = z + side * radius
         for (let i = -3; i <= 3; i++) {
-          const ax = x + i * 2.03,
+          const ax = x + i * 2.03 + side * stagger,
             ground = this.height(ax, az)
           if (
             this.seeds.some((it) => Math.hypot(it.x - ax, it.z - az) < 2.3) ||
             this.province.sample(ax, az, 1) < 4
           )
             continue
-          const high = ruin ? 1 + ((i * i + q.id) % 4) : 4
+          const high = ruin ? 1 + ((i * i + q.id) % 4) : q.type === 'duel' ? 2 : 3 + ((i + q.id + 3) % 3)
+          if ((i + q.id) % 3 === 0) {
+            const h = high * 0.54 + 1.95 + (q.id % 3) * 0.5
+            b.item(pole, m.timber, ax, ground + h / 2, az, 0.16, h, 0.16)
+            b.item(pennant, banner, ax + 0.59, ground + h - 0.7, az, 1.26, 1.42, 1)
+            if (q.type === 'ambush') b.item(hoop, m.brass, ax, ground + h + 0.35, az, 0.74, 0.74, 0.6)
+          }
           for (let k = 0; k < high; k++)
             b.item(
               plank,
@@ -592,14 +615,14 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
           )
       for (const s of [-1, 1]) {
         const o = point(s * 4.62, 0)
-        if (s === side || n % 3 === 1) {
+        if ((s === side || n % 3 === 1) && (n * 137) % 11 < 4) {
           const c = point(s * 6.9, 1)
           if (pr.sample(c.x, c.z, 1) > 4.8 && !this.seeds.some((a) => Math.hypot(a.x - c.x, a.z - c.z) < 4))
             district(this, t, c, heading, n)
         }
-        this.lantern(t, o.x, o.y, o.z, true)
+        if ((n + s * 5) % 3 !== 0) this.lantern(t, o.x, o.y, o.z, true)
         if (!main && n % 3) continue
-        if (n % 3 === 0) {
+        if (n % 7 === 0) {
           const hut = point(s * 14, 2)
           if (
             pr.sample(hut.x, hut.z, 1) > 8 &&
@@ -608,13 +631,23 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
             this.pagoda(b, hut.x, hut.y, hut.z, 1 + (n % 2), 8.5)
             this.block(t, hut.x, hut.z, 3.1)
           }
+        } else if ((n * 17 + s * 5 + 20) % 9 < 5) {
+          const v = point(s * (8.7 + (n % 3)), 2)
+          if (pr.sample(v.x, v.z, 1) > 6) {
+            b.prop(
+              n % 3 === 1 ? 'tree' : n % 3 ? 'pine' : 'log',
+              v.x,
+              v.y - 0.12,
+              v.z,
+              1.3 + (n % 5) * 0.26,
+              n * 0.58,
+            )
+            verge(this, t, v.x, v.z, rng(n + 47))
+          }
         } else {
           for (let i = -3; i <= 3; i++) {
             const c = point(s * 9, i * 2.15)
-            if (
-              pr.sample(c.x, c.z, 1) < 4 ||
-              this.seeds.some((s) => Math.hypot(s.x - c.x, s.z - c.z) < 3.1)
-            )
+            if (pr.sample(c.x, c.z, 1) < 4 || this.seeds.some((s) => Math.hypot(s.x - c.x, s.z - c.z) < 3.1))
               continue
             const h = 1.85 + Math.sin(i * 6.9 + n) * 1.1
             b.item(plank, m.rock, c.x, c.y + h * 0.5 - 0.28, c.z, 1.28, h + 0.68, 2.18, heading)
@@ -624,7 +657,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
         }
       }
       if (
-        n % 3 === 0 &&
+        n % 8 === 0 &&
         [-4.7, 4.7].every((dx) => {
           const a = point(dx, 0)
           return pr.sample(a.x, a.z, 1) > 3
@@ -645,7 +678,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
         const group = buildContainer(t.root, n % 2 ? 'crate' : 'barrel', m)
         group.position.copy(pile)
         group.rotation.y = heading
-        const ob = { key, group, pos: pile, x: pile.x, z: pile.z, r: 0.55, dead: false }
+        const ob = { vaultable: true, key, group, pos: pile, x: pile.x, z: pile.z, r: 0.55, dead: false }
         t.solid.push(ob)
         t.debris.push(ob)
       }
@@ -668,7 +701,14 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
     const x = Math.floor(pos.x / W),
       z = Math.floor(pos.z / W),
       id = x + ':' + z
-    this.backdrop.position.set(pos.x, pos.y - 6, pos.z)
+    // Open up the sky on ridges, let the skyline change gradually along the road.
+    const hill = this.province.ridgeAt(pos.x, pos.z)
+    const datum = hill ? this.province.sample(pos.x, pos.z) : pos.y
+    const gorge = Math.min(1, Math.abs(pos.z) / 850)
+    const range = 0.75 + 0.21 * Math.sin(pos.z * 0.0037 + pos.x * 0.0016)
+    this.backdrop.rotation.y = pos.x * 0.001 + pos.z * 0.00043
+    this.backdrop.scale.set(1.09, range * (0.54 + 0.46 * gorge), 1.09)
+    this.backdrop.position.set(pos.x, datum - 6, pos.z)
     this.water.position.x = pos.x
     this.water.visible = Math.abs(pos.z) < 130
     if (this.region === id) return

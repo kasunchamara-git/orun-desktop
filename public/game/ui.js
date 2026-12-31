@@ -190,7 +190,7 @@ export class UI {
     let html = ''
     switch (mode) {
       case 'Home':
-        html = `<div class="logo"><span class="seal">雨</span><div class="brand">ORUN　 /　 THE TEN SEALS</div></div>
+        html = `<div class="logo"><span class="seal">雨</span><div class="brand">ORUN　 /　 THE TEN SEALS　 ·　 0.8</div></div>
       <h1>The Debt<br><i>of Rain</i></h1><p>Every storm costs a memory.</p><div class="actions">
       ${d.active ? btn(d.ending ? 'Roam the province' : 'Continue　 /　' + num(Math.min(10, d.chapter + 1)) + ' <span>◆</span>', 'continue', 'primary wide') : ''}
       ${btn(d.active ? 'New journey' : 'Begin the journey <span>◆</span>', 'start', d.active ? 'wide' : 'primary wide')}
@@ -215,7 +215,7 @@ export class UI {
         html = this.card(
           'A storm for a memory',
           'ACT I　 /　 THE COPPER STEPS',
-          `<p>It has rained for the first time in seven years. This morning a potter forgot how to make a cup. The bells have taken another payment.</p><p>“I hid the stolen skills in my weaving, Kesara. Hold the steps until morning. Whatever you hear, do not pull me up.”</p><div class="sub">Ila　 /　 Your sister</div><p>Walk north from the shrine. Watch for blue flashes to deflect and red flashes to dodge.</p>`,
+          `<p>It has rained for the first time in seven years. This morning a potter forgot how to make a cup. The bells have taken another payment.</p><p>“I hid the stolen skills in my weaving, Kesara. Hold the steps until morning. Whatever you hear, do not pull me up.”</p><div class="sub">Ila　 /　 Your sister</div><p>Find Anji by the opening road. Hold Shift uphill to climb. Leap with O, strike in the air to dive and press P for a heel kick.</p>`,
           btn('Take the road', 'continue', 'primary'),
         )
         break
@@ -384,7 +384,7 @@ export class UI {
       )
     }
     if (mode === 'Map')
-      return `<div class="mapgrid"><canvas id="atlas" width="940" height="940"></canvas><div><div class="sub">10 × 10 km　 /　 North up</div><h3 id="site">${g.area}</h3><p id="history">Hover over a landmark for its name. Click to pin a destination. Select a lit shrine to travel.</p><p>Gold rings　Memories<br>Red dots　Patrols<br>Jade diamonds　Shrines<br>White arrow　Kesara</p><div id="routeHint" class="sub">${j.pin ? 'Pinned　' + j.pinTitle : 'Target　' + j.objective}</div>${btn('Clear pin', 'clear')}<div id="warp"></div><p>Use ${keyName(g.input.keys.wind)} to follow roads outside combat. Cross wild ground by hand.</p></div></div>`
+      return `<div class="mapgrid"><canvas id="atlas" width="940" height="940"></canvas><div><div class="sub">10 × 10 km　 /　 North up</div><h3 id="site">${g.area}</h3><p id="history">Hover over a landmark for its name. Click to pin a destination. Select a lit shrine to travel.</p><p>Gold rings　Memories<br>Red dots　Patrols<br>Jade diamonds　Shrines<br>White arrow　Kesara<br>Amber peaks　Summits ${d.summits.length}/100</p><div id="routeHint" class="sub">${j.pin ? 'Pinned　' + j.pinTitle : 'Target　' + j.objective}</div>${btn('Clear pin', 'clear')}<div id="warp"></div><p>Use ${keyName(g.input.keys.wind)} to follow roads outside combat. Cross wild ground by hand.</p></div></div>`
     const count = d.kills.filter((i) => i >= 10).length
     return `<div class="sub">SEALS ${d.chapter}/10　 ·　 PATROLS ${count}/50　 ·　 SHRINES ${d.shrines.length}/30　 ·　 PLACES ${d.visited.length}/100</div>
   <h3>${g.trial ? 'Endless trial' : j.objective}</h3><p>${j.seal < 10 ? j.pr.legend.lore[j.seal] : 'The canals run again. Search for the last memories.'}</p>
@@ -448,6 +448,7 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
         }
         ctx.restore()
       }
+      j.pr.hills.forEach((h) => dot(h, d.summits.includes(h.id) ? '#6d9877' : '#dba558', 3, 'diamond'))
       j.locations.forEach((p, i) => dot(p, d.visited.includes(i) ? '#ffe9b3' : '#a7a08e', 5))
       j.shrines.forEach((p, i) => dot(p, d.shrines.includes(i) ? '#53ffee' : '#428c90', 7, 'diamond'))
       j.memories.forEach((p, i) => {
@@ -467,15 +468,30 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
         p = V(x, 0, z)
       const i = j.locations.findIndex((b) => dist(b, p) < 210),
         s = j.shrines.findIndex((b) => dist(b, p) < 132)
-      const label = i < 0 ? 'Wild ground' : j.pr.data.sites[i][2]
+      const hill = j.pr.hills.find(
+        (h) =>
+          dist(h, p) < 48 &&
+          (i < 0 || dist(h, p) < dist(j.locations[i], p)) &&
+          (s < 0 || dist(h, p) < dist(j.shrines[s], p)),
+      )
+      const label = hill ? hill.name + ' · Summit' : i < 0 ? 'Wild ground' : j.pr.data.sites[i][2]
       $('site').textContent = label
       $('history').textContent =
         i >= 0 && d.visited.includes(i) ? j.pr.legend.notes[i] : 'Explore the area to uncover its history.'
       if (click && !g.trial) {
-        j.mark(s >= 0 ? j.shrines[s] : i >= 0 ? j.locations[i] : j.pr.point(x, z), label)
+        j.mark(
+          hill
+            ? j.pr.point(hill.x, hill.z)
+            : s >= 0
+              ? j.shrines[s]
+              : i >= 0
+                ? j.locations[i]
+                : j.pr.point(x, z),
+          label,
+        )
         $('routeHint').textContent = 'Pinned　' + label
         $('warp').innerHTML =
-          s >= 0 && d.shrines.includes(s)
+          !hill && s >= 0 && d.shrines.includes(s)
             ? btn('Travel to shrine', 'warp:' + s, 'primary', g.combat.engaged)
             : ''
         draw()
@@ -576,6 +592,14 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
         : g.near
           ? kn('interact') + '　' + g.near.label
           : kn('wind') + (g.course.length ? '　Stop Windstep' : '　Windstep')
+    if (!g.near && !g.trial && !c.engaged && c.atRidge)
+      $('prompt').textContent =
+        (c.climbing ? 'CLIMBING' : 'Hold ' + kn('step') + ' to climb') +
+        '   ·   ' +
+        d.summits.length +
+        '/100 peaks'
+    if (c.move?.kind === 'leap')
+      $('prompt').textContent = c.move.dive ? 'Diving cut' : kn('mouseSwift') + ' · Diving cut'
     $('fieldKit').innerHTML =
       `<span id="refill" style="--charge:${100 * (1 - c.switchCd / 4.5)}%"></span>${c.switchCd ? c.switchCd.toFixed(1) + 's' : 'SWAP READY'}　 ${'◆'.repeat(c.sparks) + '◇'.repeat(6 - c.sparks)}　${kn('cycleEdge')} Cycle<br>${d.medicines.map((v, i) => kn(i ? 'lotus' : 'dew') + ' ' + (v ? 'Lotus' : 'Dew') + ' ×' + c.meds[i]).join('　')}　${kn('eye')} Eye ${c.eyeCd ? Math.ceil(c.eyeCd) + 's' : '◆'}`
     const context =

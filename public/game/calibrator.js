@@ -10,7 +10,7 @@ export const panel = `<section id="calibration"><div><canvas width="420" height=
 <label>View angle <input type="range" id="viewAngle" min="-180" max="180" step="1" value="0"></label>
 <label>Local GLB<input id="file" type="file" accept=".glb"></label>
 <label>Custom library<select id="library"><option value="">Choose model</option></select></label>
-<label>Animation<select id="pose"><option value="Idle_Loop">Relaxed</option><option value="Sword_Idle" selected>Guard stance</option><option value="Sprint_Loop">Run</option><option value="Sword_Regular_A">Swing</option><option value="Sword_Block">Block</option></select></label>
+<label>Animation<select id="pose"><option value="Idle_Loop">Relaxed</option><option value="Sword_Idle" selected>Guard stance</option><option value="Sprint_Loop">Run</option><option value="ClimbUp_1m">Climb</option><option value="Crouch_Fwd_Loop">Sneak</option><option value="NinjaJump_Idle_Loop">Leap</option><option value="Slide_Loop">Slide</option><option value="Sword_Regular_A">Swing</option><option value="Sword_Block">Block</option></select></label>
 <label>Weapon<select id="blade"><option>Katana</option><option selected>Twins</option><option>Odachi</option><option>Spear</option><option>Unarmed</option></select></label>
 <p id="result">Choose an installed fighter or load an embedded GLB.</p><div id="offsets"></div>
 <p>Copy your file to public/assets/custom and merge this entry into characters in assets/manifest.json.</p>

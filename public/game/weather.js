@@ -16,8 +16,8 @@ export function river(bridges) {
  float edge=17.5-abs(p.z);
  for(int i=0;i<${bridges.length};i++)edge=min(edge,abs(abs(p.x-bridges[i])-3.6));
  float foam=exp(-max(edge,0.)*1.8)*(.48+.36*sin(q.x*17.+q.y*11.+clock*3.));
- vec3 c=mix(vec3(.005,.023,.027)+vec3(.03,.08,.07)*exp(-edge*.45),vec3(.21,.35,.43),pow(1.-max(dot(n,v),0.),4.));
- gl_FragColor=vec4(mix(c+.21*foam,vec3(.005,.01,.012),smoothstep(20.,87.,distance(cameraPosition,p))),1.);}`,
+ vec3 c=mix(vec3(.025,.114,.112)+vec3(.03,.08,.07)*exp(-edge*.45),vec3(.42,.66,.74),pow(1.-max(dot(n,v),0.),4.));
+ gl_FragColor=vec4(mix(c+.21*foam,vec3(.46,.68,.7),smoothstep(20.,87.,distance(cameraPosition,p))),1.);}`,
   })
   return material
 }

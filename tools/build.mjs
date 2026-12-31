@@ -85,6 +85,26 @@ const html = load(verify('index.html'))
 for (const [, ref] of html.matchAll(/(?:src|href)="([^"]+)"/g)) verify(ref)
 for (const [, ref] of load(verify('style.css')).matchAll(/url\(["']?([^'")]+)/g)) verify(ref)
 const m = json(verify('manifest.json', assets))
+const clips = json(verify('footwork.json', assets))
+assert.equal(new Set(clips.map(([name]) => name)).size, 12)
+for (const [name, tracks] of clips) {
+  assert.ok(tracks.length, name)
+  for (const [joint, n, bytes] of tracks)
+    assert.ok(
+      joint && [3, 4].includes(n) && bytes && Buffer.from(bytes, 'base64').length % (2 * n + 2) === 0,
+      name,
+    )
+}
+verify('courts.json', assets)
+const catalog = join(assets, 'stonework/catalog.json')
+if (existsSync(catalog)) {
+  const { hashes } = json(catalog)
+  assert.equal(Object.keys(hashes).length, 100)
+  for (let i = 0; i < 100; i++) {
+    assert.match(hashes[i], /^[0-9a-f]{64}$/)
+    assert.equal(statSync(verify('stonework/' + i + '.stone', assets)).size, 4096 * 4096 * 7)
+  }
+}
 verify(m.sky, assets)
 for (const file of [
   'audio/storm.ogg',

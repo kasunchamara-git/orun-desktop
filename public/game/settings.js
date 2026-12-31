@@ -39,6 +39,11 @@ export const defaultKeys = {
   mouseSpecial: 'Mouse1',
   wheelNext: 'WheelDown',
   wheelPrevious: 'WheelUp',
+  climb: 'Digit5',
+  leap: 'KeyO',
+  kick: 'KeyP',
+  mouseLeap: 'Mouse3',
+  mouseKick: 'Mouse4',
 }
 export const controls = [
   'Forward',
@@ -80,6 +85,11 @@ export const controls = [
   'Surge · alternate',
   'Next · alternate',
   'Previous · alternate',
+  'Climb (hold)',
+  'Leap / diving cut',
+  'Heel kick',
+  'Leap · alternate',
+  'Kick · alternate',
 ]
 export const presets = [
   {
@@ -201,6 +211,8 @@ export const pages = {
 }
 pages.Audio.push(['spatial', 'Spatial audio'])
 const aliases = {
+  mouseLeap: 'leap',
+  mouseKick: 'kick',
   mouseSwift: 'swift',
   mouseDeflect: 'deflect',
   mouseSpecial: 'special',
@@ -366,7 +378,7 @@ export class Input {
 
       return
     }
-    if (id === 'step') {
+    if (id === 'step' || id === 'climb') {
       return
     }
     const i = ['katana', 'twins', 'odachi', 'spear'].indexOf(id)

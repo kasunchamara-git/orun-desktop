@@ -2,11 +2,14 @@
   "name": "orun-the-debt-of-rain",
   "private": true,
   "type": "module",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "engines": {
     "node": ">=22.15.0"
   },
   "scripts": {
+    "play:hd": "npm run install:hd && npm run build && npm start",
+    "install:hd": "node tools/stonework.mjs",
+    "verify:hd": "node tools/stonework.mjs --verify",
     "start": "node tools/serve.mjs",
     "dev": "node tools/serve.mjs",
     "build": "node tools/build.mjs",

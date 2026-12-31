@@ -1,5 +1,9 @@
 # Asset guide
 
+## Highroads 0.8
+
+[Anji and Varuk](Art/Highroads/README.md) use stock Nila and Vey bodies with separate color palettes until supplied GLBs replace them. Sunspoke and Cloudspindle are modelling references. [The handbook](Orun-Desktop-0.8-Handbook.md) covers character fitting, playable actions and the local HD install. The court surfaces are generated locally by tools/stonework.mjs. The site IDs in public/game/places.js correspond to routes.json. Change the court version in the generator when changing a baked material recipe.
+
 The shipped manifest is **public/assets/manifest.json**. The game reads it on startup. Use standard JSON, save your changes and reload. Paths are case sensitive, relative to **public/assets/**. Keep all original character slots and model files as fallbacks. Make a backup of the manifest before editing. Validate local changes with `npm run build`.
 
 The runtime includes the glTF 2 loader, Radiance HDR loader, skeleton utilities and FXAA shader. It uses locally packaged Quaternius and Poly Haven derivatives. No external asset URL, paid key, access token or cloud service is required. For additional resources you can supply CORS-enabled HTTPS URLs. Local hosting is preferable for multi-file glTF assets. Signed download links expire and marketplace pages return HTML. Neither works as a durable model path.

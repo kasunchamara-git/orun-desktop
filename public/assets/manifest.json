@@ -64,6 +64,8 @@
     }
   },
   "characters": {
+    "Anji": { "file": "models/Nila.glb", "profile": "orun" },
+    "Varuk": { "file": "models/Vey.glb", "profile": "orun" },
     "Kesara": {
       "file": "models/cast/Kesara.glb",
       "profile": "bound"

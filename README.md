@@ -1,8 +1,19 @@
 # Orun · The Debt of Rain
 
-**Desktop Web 0.7** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
+**Desktop Web 0.8 · Highroads** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
 
-![Kesara at the Loom Village shrine](Preview/Kesara.jpg)
+![Daylight at the Loom Village shrine](Preview/Highroads.jpg)
+
+[0.8 player and development handbook](Orun-Desktop-0.8-Handbook.md) · [Character views and weapon references](Art/Highroads/README.md) · [Test coverage](CHECKS.md)
+
+## Highroads
+
+Daylight now reaches the valleys. The 100 landmarks have individual plans that mix 20 types of architecture, local colors, trades and new street props. Each has an optional summit. Find Anji on the right at the opening road beyond Ila. Press **G** to mark the first climb. Hold **Left Shift** or **5** uphill while out of combat. The first ascent of each peak pays one shard and two dust. Varuk marks another route by the river crossing at X −88.
+
+The full local install generates 100 distinct 4096 × 4096 pavement sets. Keep **13 GB free**. This adds **10.94 GiB** of albedo, normal, roughness and occlusion data. Most of the disk space is uncompressed procedural texture data. The repository carries the generator. The game streams the nearest set and uses ordinary cobblestones when no set is installed.
+
+![Thunder Pine](Preview/Thunder-Pine.jpg)
+![Sunless Furnace](Preview/Sunless-Furnace.jpg)
 
 The bells brought rain to Orun for the first time in seven years. The village potter has forgotten how to make a cup. Your sister Ila has woven the lost skills into cloth. Travel north as Kesara, release the ten seals and choose what to give up to open the Crown Sluice.
 
@@ -28,7 +39,13 @@ If Node is missing, install the LTS release from [Node.js](https://nodejs.org/) 
 winget install --id OpenJS.NodeJS.LTS -e
 ```
 
-3. Start directly in Command Prompt.
+3. For the full edition, run this in Command Prompt. Keep the terminal open while the workers finish.
+
+```bat
+npm run play:hd
+```
+
+To start again after installation, use `npm start`. To run the smaller edition without generating HD assets, use the following commands instead.
 
 ```bat
 npm run build
@@ -67,6 +84,10 @@ Watch the shrinking ring and the instruction above the enemy. A gold attack can 
 | Lock and release | F |
 | Change target | Tab or a horizontal mouse flick when locked among several targets |
 | Sprint outside combat | Hold left Shift |
+| Climb | Hold left Shift or 5 while moving up a steep slope |
+| Slide | Hold left Shift and tap C outside combat |
+| Leap / diving strike | O or Mouse 4, then Swift before landing |
+| Heel kick | P or Mouse 5, costs 9 Sha-Chi |
 | Stealth / Mind’s Eye | C / V |
 | Phantom Edges | Q and E, R cycles pairs. Equip individual tools in Arsenal |
 | Rain-Dew / Warm Lotus | Z / X. Swap medicines in Arsenal |
@@ -93,7 +114,7 @@ Gold can be guarded. Tap Deflect just before blue hits or perfectly dodge red fo
 
 Approach a regular enemy from behind while undetected or shatter a guard, then use middle click or L. Repeat within 800 ms if a second target is nearby. Executions replenish Sha-Chi and give one of six Sparks. Rest at a bell to replenish both medicine slots and Sparks. A bell also restores vitality.
 
-The 0.5 handbook and original screenshots document the earlier release. Use this README for the current controls.
+See the [0.8 handbook](Orun-Desktop-0.8-Handbook.md) for combat values, controls and the summit directory. The 0.5 handbook is historical.
 
 ## The province
 
@@ -109,14 +130,14 @@ The 10 × 10 km map has 100 named places, 20 connected roads, 10 river crossings
 
 - **public** is the entire deployable game. Everything is served from the same origin in the supplied build.
 - **Preview** includes game renders without the HUD. **Story** contains the atlas and expanded narrative. **References** contains individual character views from the design process.
-- [ASSETS.md](ASSETS.md) explains model overrides, clip mapping, texture channels and optional generators. [PUBLISH.md](PUBLISH.md) covers GitHub, Cloudflare Pages and Vercel. The [credits](public/assets/notices/credits.txt) identify the source assets.
+- [ASSETS.md](ASSETS.md) explains model overrides, clip mapping, texture channels and optional generators. The earlier publishing guide applies to the small static edition only. Use the local Node server for HD. The [credits](public/assets/notices/credits.txt) identify the source assets.
 - **tools** and **checks** contain the server, dependency validation and automated tests. **Workshop** contains optional offline model and terrain source tools.
 
 ## Performance and scope
 
-The campaign uses a streamed terrain grid, repeated modular buildings and props, a limited light pool and 17 character roles. Twelve fitted meshes use the shared animation library, and the eight original rigs remain available for fallback. Robes, hands and large shoulder plates may intersect during fast moves. Story scenes use text and choice cards. Wet highlights use the environment map and local lighting. The game has no online account service. It runs in a desktop WebGL2 browser.
+The campaign uses a streamed terrain grid, repeated modular buildings and props, a limited light pool and 19 character roles. Twelve fitted meshes use the shared animation library, and the eight original rigs remain available for fallback. Robes, hands and large shoulder plates may intersect during fast moves. Story scenes use text and choice cards. Wet highlights use the environment map and local lighting. The game has no online account service. It runs in a desktop WebGL2 browser.
 
-Start with Medium. On integrated graphics, try Low, turn shadows off, and reduce render scale and rain if necessary. Check **Graphics → FPS & frame time** in your own browser. The asset set is roughly 126 MiB before HTTP compression. The first visit can take time on a slower link. The 3 × 3 terrain window streams as you travel. Core assets load first, followed by background rigs and props. Optional regional packs load separately. See [Desktop and asset packs](PACKS.md) for the Electron launch command, budget model, calibration workflow and limits.
+Start with Medium. On integrated graphics, try Low, turn shadows off, and reduce render scale and rain if necessary. Check **Graphics → FPS & frame time** in your own browser. The core public tree is about 128 MiB. The full edition is about 11.06 GiB. The first visit can take time on a slower link. The 3 × 3 terrain window streams as you travel. Core assets load first, followed by background rigs and props. Optional regional packs load separately. See [Desktop and asset packs](PACKS.md) for the Electron launch command, budget model, calibration workflow and limits.
 
 ## Run checks
 

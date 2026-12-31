@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
-import { createReadStream, realpathSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, realpathSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { resolve, sep, extname } from 'node:path'
+import { resolve, sep, extname, join } from 'node:path'
 import { spawn } from 'node:child_process'
 const root = realpathSync(fileURLToPath(new URL('../public/', import.meta.url)))
 const types = {
@@ -33,7 +33,9 @@ export function serve(port = 5173) {
       return
     }
     try {
-      const name = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
+      let name = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
+      if (name === '/assets/courts.json' && existsSync(join(root, 'assets/stonework/catalog.json')))
+        name = '/assets/stonework/catalog.json'
       const path = realpathSync(resolve(root, name === '/' ? 'index.html' : '.' + name))
       if (!path.startsWith(root + sep) || !statSync(path).isFile()) throw Error()
       const size = statSync(path).size

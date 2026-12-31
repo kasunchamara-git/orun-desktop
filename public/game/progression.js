@@ -13,6 +13,7 @@ export const blank = () => ({
   shrines: [0],
   kills: [],
   memories: [],
+  summits: [],
   visited: [],
   treasures: [],
   missions: [],

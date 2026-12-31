@@ -27,6 +27,18 @@ const a = {
 const pr = new Province(a),
   j = new Journey(pr),
   w = new World(new T.Scene(), a, { mat: () => new T.MeshStandardMaterial() }, pr, j)
+const { plans, plan } = await import('../public/game/places.js')
+assert.equal(new Set(plans).size, 100)
+assert.equal(pr.hills.length, 100)
+assert.equal(new Set(pr.hills.map((h) => h.x + ',' + h.z)).size, 100)
+for (const hill of pr.hills) {
+  const { x, z, id, height } = hill
+  assert.ok(plan(id).form && plan(id).trade)
+  assert.equal(pr.ridgeAt(x, z), hill)
+  assert.ok(Math.abs(pr.height(x, z) - pr.sample(x, z) - height) < 0.01)
+  assert.ok(pr.safe(x, z) && pr.sample(x, z, 1) > hill.radius)
+}
+console.log('100 site plans and 100 climbable ridges verified')
 const { sideRole, storyCast } = await import('../public/game/cast.js')
 assert.deepEqual(
   j.enemies.slice(0, 10).map((e) => e.model),

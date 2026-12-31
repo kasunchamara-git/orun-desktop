@@ -37,7 +37,7 @@ export async function test(page) {
     assert(!issues.length, 'local assets')
     assert(g.display.r.capabilities.isWebGL2, 'WebGL2')
     assert(h.bones.handr && h.weapons[0].parent === h.bones.handr, 'right hand')
-    assert(Object.keys(h.animations).length === 29, 'skeletal clips')
+    assert(Object.keys(h.animations).length === 41, 'skeletal clips')
     assert(
       j.locations.length === 100 &&
         j.memories.length === 20 &&
@@ -421,7 +421,7 @@ export async function test(page) {
           a.bones.handl &&
           a.bones.handr &&
           a.mats.some((m) => m.map?.image?.width) &&
-          Object.keys(a.animations).length === 29,
+          Object.keys(a.animations).length === 41,
         'installed ' + id,
       )
       for (const clip of ['Sprint_Loop', 'Sword_Block', 'Sword_Regular_A']) {
@@ -460,6 +460,62 @@ export async function test(page) {
     mouse(3)
     assert(g.input.keys.eye === 'Mouse3', 'side mouse binding')
     g.resume()
+    g.resetAt(j.shrines[0])
+    g.trial = false
+    for (const role of ['Anji', 'Varuk']) {
+      const q = g.contacts.find((person) => person.model === role)
+      await g.assets.ensureRig(role)
+      g.resetAt(q.pos)
+      tick(0.08)
+      assert(
+        g.npc?.model === role && g.near?.kind === 'talk' && !w.hit(q.pos.x, q.pos.z),
+        role + ' on open ground',
+      )
+      g.interact()
+      assert(j.pinTitle.includes('summit'), role + ' route')
+    }
+    j.mark(null, '')
+    e = testFight()
+    testKey('KeyP')
+    testKey('KeyP', false)
+    tick(0.24)
+    assert(c.move?.kind === 'kick' && e.guard < e.maxGuard, 'heel kick hits')
+    e = testFight()
+    c.request('leap')
+    tick(0.2)
+    assert(h.body.position.y > h.baseLift + 1, 'leap height')
+    c.request('swift')
+    tick(0.44)
+    assert(e.hp < e.hpMax && h.body.position.y === h.baseLift, 'diving cut hits and lands')
+    g.resetAt(j.shrines[0])
+    testKey('ShiftLeft')
+    testKey('KeyC')
+    tick(0.25)
+    assert(c.move?.kind === 'slide' && h.pos.z < 4647, 'sprint slide')
+    testKey('ShiftLeft', false)
+    testKey('KeyC', false)
+    {
+      const hill = g.pr.hills[95]
+      const { x, z, radius } = hill
+      g.resetAt(g.pr.point(x + radius * 0.5, z))
+      const y = h.pos.y
+      g.yaw = -Math.PI / 2
+      testKey('ShiftLeft')
+      testKey('KeyW')
+      tick(0.45)
+      assert(c.climbing && h.clipName === 'ClimbUp_1m' && h.pos.y > y, 'climbing gait')
+      const prev = j.data.bag.slice()
+      for (let i = 0; i < 270 && !j.data.summits.includes(95); i++) tick(0.12)
+      testKey('ShiftLeft', false)
+      testKey('KeyW', false)
+      assert(Math.hypot(h.pos.x - x, h.pos.z - z) < 3.2, 'reach summit by climbing')
+      g.resetAt(g.pr.point(x, z))
+      tick(0.23)
+      assert(
+        j.data.summits.includes(95) && j.data.bag[0] === prev[0] + 1 && j.data.bag[3] === prev[3] + 2,
+        'one summit reward',
+      )
+    }
     g.resetAt(j.shrines[0])
     return passed
   })
