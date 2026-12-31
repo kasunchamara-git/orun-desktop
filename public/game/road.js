@@ -1,3 +1,4 @@
+import { cut, dockHeight } from './estuary.js'
 import { ridges, relief } from './ridges.js'
 import { V, at, dist, clamp } from './core.js'
 export class Province {
@@ -44,15 +45,22 @@ export class Province {
     return this.data.bridges.some((q) => Math.abs(x - q) < 3.8)
   }
   height(x, z) {
+    const dock = dockHeight(this, x, z)
+    if (dock != null) return dock
     const ridge = this.ridgeAt(x, z)
     if (ridge) return this.sample(x, z) + relief(ridge, x, z)
-    return Math.abs(z) < 20 && this.bridge(x) ? 2.28 + 1.4 * (1 - (z * z) / 400) : this.sample(x, z)
+    return Math.abs(z) < 20 && this.bridge(x)
+      ? 2.28 + 1.4 * (1 - (z * z) / 400)
+      : this.sample(x, z) - cut(this, x, z)
   }
   point(x, z) {
     return V(x, this.height(x, z), z)
   }
   safe(x, z) {
-    return Math.max(Math.abs(x), Math.abs(z)) <= 5000 && (Math.abs(z) > 19.6 || this.bridge(x))
+    return (
+      Math.max(Math.abs(x), Math.abs(z)) <= 5000 &&
+      (Math.abs(z) > 19.6 || this.bridge(x) || dockHeight(this, x, z) != null)
+    )
   }
   // Dijkstra with start and destination projected onto the nearest road segments.
   path(p, q) {

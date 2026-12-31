@@ -358,7 +358,12 @@ export function surfaces(a) {
       m.emissive.set(tint)
       m.emissiveIntensity = glow
     }
-    if (['paving', 'stone', 'wood', 'mud'].includes(key)) {
+    if (key === 'mud') {
+      m.metalness = 0
+      m.roughnessMap = null
+      m.roughness = 0.92
+    }
+    if (['paving', 'stone', 'wood'].includes(key)) {
       m.onBeforeCompile = (s) => {
         s.uniforms.wet = wet
         s.uniforms.clock = rainTime

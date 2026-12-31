@@ -1,3 +1,4 @@
+import { Undercity } from './undercity.js'
 import { Passages } from './passages.js'
 import { Stonework } from './stonework.js'
 import { RegionAssetStreamer } from './streaming.js'
@@ -64,6 +65,7 @@ class Game {
     this.menu = 'Home'
     this.combat = new Combat(this)
     this.passages = this.world.passages = new Passages(this)
+    this.under = this.world.under = new Undercity(this)
     this.input = new Input(this)
     this.stonework = new Stonework(this)
     this.streamer = new RegionAssetStreamer(this)
@@ -157,6 +159,8 @@ class Game {
     this.input.capture()
   }
   resetAt(p) {
+    this.under.leave()
+    this.boom = 1
     this.transition = null
     this.waves = []
     this.course = []
@@ -211,6 +215,7 @@ class Game {
     this.resume()
   }
   warp(i) {
+    if (this.under.active) return
     if (!this.j.data.shrines.includes(i) || this.combat.engaged || this.trial) return
     this.j.data.checkpoint = i
     this.j.save()
@@ -277,6 +282,7 @@ class Game {
       .normalize()
   }
   guide() {
+    if (this.under.active) return this.under.guide()
     if (this.trial || this.combat.engaged || this.combat.downed) return
     if (this.passages.action) return
     if (this.course.length) {
@@ -316,6 +322,7 @@ class Game {
     return dir(yaw)
   }
   places(dt) {
+    if (this.under.active) return this.under.tick()
     const j = this.j,
       d = j.data,
       c = this.combat,
@@ -390,6 +397,8 @@ class Game {
       return
     }
     if (chest) this.near = { kind: 'treasure', label: 'Open ' + chest.name, item: chest }
+    const lift = this.under.surfacePrompt(p)
+    if (lift && (!this.near || this.near.kind === 'rest')) this.near = lift
     const nearby = this.passages.nearby()
     if (nearby && (this.near?.kind !== 'talk' || nearby.range < dist(person.pos, p))) this.near = nearby
     if (
@@ -404,6 +413,8 @@ class Game {
     if (!this.near || this.combat.engaged || this.combat.downed || this.trial) return
     const { kind, item } = this.near
     if (this.passages.action) return
+    if (kind === 'lift') return this.under.travel(this.near.id)
+    if (kind === 'valve') return this.under.turn(this.near.id)
     if (kind === 'passage') return this.passages.use()
     this.sound.fx('bell')
     if (kind === 'sealed') return
@@ -506,7 +517,12 @@ class Game {
     const fraction = end.distanceTo(center) / off.length()
     this.boom = Math.min(fraction, (this.boom ?? fraction) + dt * 1.9)
     end.copy(center).addScaledVector(off, this.boom)
+    if (this.under.active) end.y = Math.min(end.y, this.world.height(end.x, end.z) + 4.3)
     end.y = Math.max(end.y, this.world.height(end.x, end.z) + 0.49)
+    if (!this.under.active) {
+      // The visual waterline sits above the walkable bed, especially on steep banks.
+      end.y = Math.max(end.y, this.pr.sample(end.x, end.z) + 0.56)
+    }
     const jitter = (0.083 * this.fx.impact * this.cfg.shake) / 100
     end.x += (Math.random() - 0.5) * jitter
     end.y += (Math.random() - 0.5) * jitter
@@ -528,7 +544,7 @@ class Game {
       this.hero.pos.copy(this.j.shrines[0])
       this.note('Stay on the trial street')
     }
-    this.world.stream(this.hero.pos)
+    if (!this.under.active) this.world.stream(this.hero.pos)
     for (let left = dt; left > 1e-7; left -= 1 / 60) this.combat.tick(Math.min(left, 1 / 60))
     if (this.combat.downed) this.hero.update(dt, this.cam)
     this.places(dt)
@@ -543,15 +559,19 @@ class Game {
     this.time += dt
     this.simulate(dt)
     this.camera(dt)
-    this.stonework.update(this.hero.pos, this.cfg.cap)
-    this.streamer.update(this.hero.pos, this.cfg.cap)
     this.sound.update(this, dt)
-    this.fx.plumes(this.time, this.hero.pos)
-    this.world.light(this.hero.pos, this.time)
-    this.fx.sense(this.combat, this.cam)
+    if (this.under.active) {
+      this.under.layer.update(this.time, this.hero.pos, this.under.done)
+    } else {
+      this.stonework.update(this.hero.pos, this.cfg.cap)
+      this.streamer.update(this.hero.pos, this.cfg.cap)
+      this.fx.plumes(this.time, this.hero.pos)
+      this.world.light(this.hero.pos, this.time)
+      this.fx.sense(this.combat, this.cam)
+      this.world.cull(this.cam)
+      this.fx.tick(dt, this.hero, !this.menu && this.combat.swinging, this.combat.infusion > 0)
+    }
     this.calibrator?.draw(dt)
-    this.world.cull(this.cam)
-    this.fx.tick(dt, this.hero, !this.menu && this.combat.swinging, this.combat.infusion > 0)
     if (!this.menu && (this.uiTime -= dt) <= 0) {
       this.ui.update()
       this.uiTime = 0.052
@@ -570,14 +590,15 @@ class Game {
     this.hero.dispose()
     for (const e of this.combat.live) e.dispose()
     const resources = new Set()
-    this.scene.traverse((obj) => {
-      if (obj.isInstancedMesh) obj.dispose()
-      if (obj.geometry) resources.add(obj.geometry)
-      for (const m of [].concat(obj.material || [])) {
-        resources.add(m)
-        for (const t of Object.values(m)) if (t?.isTexture) resources.add(t)
-      }
-    })
+    for (const scene of [this.scene, this.under.layer?.scene])
+      scene?.traverse((obj) => {
+        if (obj.isInstancedMesh) obj.dispose()
+        if (obj.geometry) resources.add(obj.geometry)
+        for (const m of [].concat(obj.material || [])) {
+          resources.add(m)
+          for (const t of Object.values(m)) if (t?.isTexture) resources.add(t)
+        }
+      })
     for (const resource of resources) resource.dispose()
     this.assets.closeCast()
     this.assets.sky.dispose()

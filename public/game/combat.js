@@ -336,6 +336,12 @@ export class Combat {
     this.hero.play('Sword_Block', 1.49, true, true)
   }
   request(action) {
+    if (
+      this.game.under.active &&
+      !['leap', 'slide', 'crouch', 'dodge', 'dew', 'lotus', 'eye', 'cycleEdge'].includes(action) &&
+      !action.startsWith('swap')
+    )
+      return
     if (this.downed) return
     if (action === 'special' && this.chain > 0 && this.chainTarget && !this.chainTarget.dead) {
       if (!this.move?.landed) {
@@ -710,6 +716,7 @@ export class Combat {
     }
     if (burst && i === 0 && !a.burstHealed) this.hp = Math.min(this.maxHP, this.hp + 19)
     if (burst && i === 0) a.burstHealed = true
+    if (this.game.under.active) return
     for (const obj of this.world.breakables) {
       if (
         obj.dead ||
@@ -1110,7 +1117,7 @@ export class Combat {
     for (const weapon of h.weapons)
       weapon.visible = !this.climbing && !(a?.kind === 'work' && this.game.passages.active !== 3)
     h.update(dt, this.game.cam)
-    this.stream()
+    if (!this.game.under.active) this.stream()
     if (this.lock && (this.lock.dead || dist(h.pos, this.lock.pos) > 23)) this.lock = null
     for (const e of this.live) this.enemy(e, dt)
     waveStep(this, dt)

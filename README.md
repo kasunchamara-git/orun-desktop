@@ -1,8 +1,16 @@
 # Orun · The Debt of Rain
 
-**Desktop Web 0.9 · Hands of Orun** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
+**Desktop Web 0.10 · The Rainworks** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
 
-![The locked street of Loom Village](Preview/Locked-Street.jpg)
+![The jade hoist in the rebuilt market](Preview/Rainworks-Market.jpg)
+
+**New in 0.10** · [Play the Rainworks](Design/Rainworks.md) · [Environment study and construction plan](Design/Environment-Plan.md)
+
+At the first shrine, walk to the glowing jade arrow on the left and press **G**. Below the market, open **M** to choose a lift or valve and **T** to follow the route. The lower world connects nine chambers to five surface locations. The surface adds working docks, eight wadeable streams, forests, farms, towers and merchant streets. **N** opens the journal and lets you pin any surface hoist.
+
+![Starcap Grotto](Preview/Rainworks-Starcap.jpg)
+
+## Earlier guides
 
 [0.9 player guide](Design/Hands-of-Orun.md) · [Walkthrough study](Design/Walkthrough-Study.md) · [0.8 player and development handbook](Orun-Desktop-0.8-Handbook.md) · [Character views and weapon references](Art/Highroads/README.md) · [Test coverage](CHECKS.md)
 
@@ -135,7 +143,7 @@ The 10 × 10 km map has 100 named places, 20 connected roads, 10 river crossings
 ## What is included
 
 - **public** is the entire deployable game. Everything is served from the same origin in the supplied build.
-- **Preview** includes game renders without the HUD. **Story** contains the atlas and expanded narrative. **References** contains individual character views from the design process.
+- **Preview** includes game renders with and without the HUD. **Story** contains the atlas and expanded narrative. **References** contains individual character views from the design process.
 - [ASSETS.md](ASSETS.md) explains model overrides, clip mapping, texture channels and optional generators. The earlier publishing guide applies to the small static edition only. Use the local Node server for HD. The [credits](public/assets/notices/credits.txt) identify the source assets.
 - **tools** and **checks** contain the server, dependency validation and automated tests. **Workshop** contains optional offline model and terrain source tools.
 

@@ -170,8 +170,6 @@ export function wharf(w, t, x) {
       b.item(pole, m.red, x + 3.6 * s, w.height(x, z) + 1.83, z, 0.19, 3.8, 0.19)
       b.item(roof, m.roof, x, w.height(x, z) + 3.62, z, 10, 1.4, 8, (s * pi) / 2)
     }
-    for (let i = -3; i <= 3; i++) b.item(beam, m.dark, x + s * 17 + i, 2, 12, 1, 5 + Math.cos(i), 0.53)
-    b.item(beam, m.brass, x + s * 17, 4.3, 12, 9, 0.65, 0.87)
   }
 }
 export function vault(w, t, q) {

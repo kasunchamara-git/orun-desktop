@@ -1,3 +1,4 @@
+import { channels, bend } from './estuary.js'
 import { panel, Calibrator } from './calibrator.js'
 import { charms, skills, edges } from './edges.js'
 import { arts } from './arts.js'
@@ -137,6 +138,16 @@ export class UI {
         j.mark(null, '')
         this.draw()
         break
+      case 'lower':
+        g.under.pin(+n)
+        g.resume()
+        break
+      case 'shaft': {
+        const s = g.world.shafts[+n]
+        j.mark(s.pos, 'Rainworks · ' + s.name)
+        g.resume()
+        break
+      }
       case 'warp':
         g.warp(+n)
         break
@@ -194,7 +205,7 @@ export class UI {
     let html = ''
     switch (mode) {
       case 'Home':
-        html = `<div class="logo"><span class="seal">雨</span><div class="brand">ORUN　 /　 THE TEN SEALS　 ·　 0.9</div></div>
+        html = `<div class="logo"><span class="seal">雨</span><div class="brand">ORUN　 /　 RAINWORKS　 ·　 0.10</div></div>
       <h1>The Debt<br><i>of Rain</i></h1><p>Every storm costs a memory.</p><div class="actions">
       ${d.active ? btn(d.ending ? 'Roam the province' : 'Continue　 /　' + num(Math.min(10, d.chapter + 1)) + ' <span>◆</span>', 'continue', 'primary wide') : ''}
       ${btn(d.active ? 'New journey' : 'Begin the journey <span>◆</span>', 'start', d.active ? 'wide' : 'primary wide')}
@@ -219,7 +230,7 @@ export class UI {
         html = this.card(
           'A storm for a memory',
           'ACT I　 /　 THE COPPER STEPS',
-          `<p>It has rained for the first time in seven years. This morning a potter forgot how to make a cup. The bells have taken another payment.</p><p>“I hid the stolen skills in my weaving, Kesara. Hold the steps until morning. Whatever you hear, do not pull me up.”</p><div class="sub">Ila　 /　 Your sister</div><p>A voice calls from behind the gate. Find the key on the left and use ${keyName(g.input.keys.interact)} to help. Open the journal with ${keyName(g.input.keys.journal)} to find the other stories.</p>`,
+          `<p>It has rained for the first time in seven years. This morning a potter forgot how to make a cup. The bells have taken another payment.</p><p>“I hid the stolen skills in my weaving, Kesara. Hold the steps until morning. Whatever you hear, do not pull me up.”</p><div class="sub">Ila　 /　 Your sister</div><p>A voice calls from behind the gate. The jade hoist on the left leads to the Rainworks. For the rescue, keep walking to the golden key and use ${keyName(g.input.keys.interact)} to help. Open the journal with ${keyName(g.input.keys.journal)} to find the other stories.</p>`,
           btn('Take the road', 'continue', 'primary'),
         )
         break
@@ -304,12 +315,14 @@ export class UI {
     const scroll = root.querySelector('.scroll')
     if (scroll) scroll.scrollTop = offset
     if (mode === 'Wardrobe') g.calibrator = new Calibrator(g)
-    if (mode === 'Map') this.map()
+    if (mode === 'Map' && !g.under.active) this.map()
   }
   page(mode) {
     const g = this.g,
       j = g.j,
       d = j.data
+    if (g.under.active && mode === 'Map') return g.under.mapHTML(btn)
+    if (g.under.active && mode === 'Journal') return g.under.journal(btn)
     if (pages[mode]) {
       let html = pages[mode]
         .map(([key, label, kind, max]) => {
@@ -401,6 +414,7 @@ export class UI {
     const count = d.kills.filter((i) => i >= 10).length
     return `<div class="sub">SEALS ${d.chapter}/10　 ·　 PATROLS ${count}/50　 ·　 SHRINES ${d.shrines.length}/30　 ·　 PLACES ${d.visited.length}/100</div>
   <h3>${g.trial ? 'Endless trial' : j.objective}</h3><p>${j.seal < 10 ? j.pr.legend.lore[j.seal] : 'The canals run again. Search for the last memories.'}</p>
+  ${g.under.journal(btn)}
   <div class="sub">Hands of Orun　 /　 ${g.passages.list().filter((q) => q.done).length} of 5</div>
   <div class="grid">${g.passages
     .list()
@@ -441,6 +455,13 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
       ctx.lineWidth = 1
       ctx.strokeStyle = '#ffffff19'
       for (let i = 0; i < 10; i++) for (let k = 0; k < 10; k++) ctx.strokeRect(i * 94, k * 94, 94, 94)
+      ctx.strokeStyle = '#417d86'
+      ctx.lineWidth = 2
+      for (const base of channels) {
+        ctx.beginPath()
+        for (let x = -5000; x <= 5000; x += 20) ctx.lineTo(screen(x), screen(bend(x, base)))
+        ctx.stroke()
+      }
       ctx.strokeStyle = '#aa8e5d'
       ctx.lineWidth = 2
       for (const road of j.pr.data.roads) {
@@ -539,11 +560,16 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
     $('meters').textContent = 'SHA-CHI ' + Math.floor(c.guard) + '   /   ESSENCE ' + Math.floor(c.essence)
     $('north').hidden = !!f
     $('place').textContent = g.area
-    $('distance').textContent = Math.round(dist(h.pos, j.goal)) + ' m'
-    $('needle').style.transform = 'rotate(' + -delta(angle(h.pos, j.goal) - g.yaw) + 'rad)'
+    const under = g.under.active,
+      goal = under ? g.under.marker : j.goal
+    $('distance').textContent = Math.round(dist(h.pos, under ? g.under.goal.pos : goal)) + ' m'
+    $('needle').style.transform = 'rotate(' + -delta(angle(h.pos, goal) - g.yaw) + 'rad)'
     $('tracker').innerHTML =
       `<small>${g.trial ? 'TRIAL　' + g.trialCount : 'SEALS　' + num(d.chapter) + ' / 10'}</small>${g.trial ? 'Survive' : j.objective}<em>${kn('journal')}　Journal　　 ${kn('map')}　Map　　 ${kn('arsenal')}　Arsenal</em>`
-    const q = g.passages.local
+    if (under)
+      $('tracker').innerHTML =
+        `<small>RAINWORKS　 ${g.under.done.length} / 4</small>${g.under.title}<em>${kn('map')}　Map　　 ${kn('wind')}　Follow route</em>`
+    const q = under ? null : g.passages.local
     const objective = $('passage')
     objective.hidden = !q || q.done || c.engaged || g.trial
     if (!objective.hidden) {
@@ -617,6 +643,7 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
           '</span>',
       )
       .join('')
+    $('arts').hidden = under
     $('arts').innerHTML =
       d.edges.map((k, i) => `<span><kbd>${kn(i ? 'edgeB' : 'edgeA')}</kbd>${edges[k]}</span>`).join('') +
       arts
@@ -635,6 +662,8 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
         : g.near
           ? kn('interact') + '　' + g.near.label
           : kn('wind') + (g.course.length ? '　Stop Windstep' : '　Windstep')
+    if (under && !g.near)
+      $('prompt').textContent = kn('wind') + (g.course.length ? '　Stop' : '　Follow route')
     if (!g.near && !g.trial && !c.engaged && c.atRidge)
       $('prompt').textContent =
         (c.climbing ? 'CLIMBING' : 'Hold ' + kn('step') + ' to climb') +

@@ -1,3 +1,7 @@
+import { plantMaterials } from './canopy.js'
+import { landscape, plotDistricts } from './landscape.js'
+import { current } from './estuary.js'
+import { shafts } from './shafts.js'
 import { town, verge } from './towns.js'
 import { summit } from './ridges.js'
 import { district, wharf, vault } from './architecture.js'
@@ -35,9 +39,22 @@ export class World {
     this.lamps = []
     const mat = surfaceSet.mat
     this.m = {
+      plaster: mat('stone', 0xeddfbd),
+      earthen: mat('stone', 0x995b38),
+      slate: mat('stone', 0x4d5760),
+      indigo: mat('leather', 0x1b5156),
+      paper: mat('leather', 0xf4b873, 0.02, 0.38),
+      shade: mat('leather', 0x557272),
+      lacquer: mat('leather', 0xe6391c, 0.08, 0.57),
+      ...plantMaterials(),
+      irrigation: mat('stone', 0x4b9894, 0.35, 0.16),
+      algae: mat('stone', 0x31d8b4, 0.08, 0.37),
+      ice: mat('stone', 0x55bddd, 0.11, 0.47),
+      soil: mat('mud', 0x55412b),
+      current: current(),
       rock: mat('stone', 0x989e9a),
-      paving: mat('paving', 0xb9bfc6),
-      mud: mat('mud', 0x808679),
+      paving: mat('paving', 0x929fa6),
+      mud: mat('mud', 0x555f42),
       timber: mat('wood', 0x977057),
       dark: mat('wood', 0x56443e),
       red: mat('wood', 0xbd3931),
@@ -105,14 +122,26 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       this.seeds.push({ x, z, type: shrine ? 'shrine' : 'memory', id: shrine ? idx : idx - 30 })
     }
     for (const it of state.quests) this.seeds.push({ x: it.pos.x, z: it.pos.z, type: it.type, id: it.id })
+    this.shafts = shafts.map(([name, x, z], id) => ({ name, id, pos: province.point(x, z) }))
+    this.plots = plotDistricts(this)
   }
   height(x, z) {
+    if (this.under?.active) return this.under.height(x, z)
     return this.province.height(x, z)
   }
   hit(x, z, pad = 0.34, ignore = null, vault = false) {
+    if (this.under?.active) return this.under.hit(x, z, pad)
     if (this.passages?.door?.blocks(x, z, pad)) return true
     if (!this.province.safe(x, z)) return true
-    for (const c of this.solid)
+    for (const c of this.solid) {
+      if (c.rect) {
+        const [width, depth, cos, sin] = c.rect,
+          dx = x - c.x,
+          dz = z - c.z
+        if (Math.abs(dx * cos - dz * sin) < width + pad && Math.abs(dx * sin + dz * cos) < depth + pad)
+          return true
+        continue
+      }
       if (
         c !== ignore &&
         !(vault && c.vaultable) &&
@@ -122,6 +151,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
         (c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + pad) ** 2
       )
         return true
+    }
     return false
   }
   move(pos, d, vault = false) {
@@ -382,7 +412,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       (u, v) => {
         const x = x0 + W * u,
           z = z0 + W * v
-        return [x, pr.ridgeAt(x, z) ? pr.height(x, z) : pr.sample(x, z), z]
+        return [x, Math.abs(z) < 21 ? pr.sample(x, z) : pr.height(x, z), z]
       },
       W / 3.6,
       W / 3.6,
@@ -419,39 +449,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       town(this, t, x, z, id, heading, clearance)
     }
     for (const h of pr.hills) if (within(h.x, h.z)) summit(this, t, h)
-    // A hand-placed approach keeps the first street readable from the shrine.
-    if (within(0, 4648)) {
-      this.gate(t, 0, pr.height(0, 4631), 4631, 0)
-      for (let s of [-1, 1]) {
-        for (let j = 0; j < 6; j++) {
-          const x = s * (11.2 + 1.34 * Math.cos(j)),
-            z = 4642 - j * 13.47,
-            y = pr.height(x, z)
-          if ((j + (s > 0 ? 1 : 0)) % 3 === 0) this.pagoda(b, x, y, z, 2 + (j % 2), 8.2)
-          else if (j % 2) district(this, t, pr.point(x, z), s < 0 ? PI / 2 : -PI / 2, j)
-          else b.prop('tree', x, y - 0.1, z, 2.2, j)
-          this.block(t, x, z, 3.31)
-          const xx = s * 5.77
-          b.item(pole, m.red, xx, y + 2.16, z, 0.145, 4.37, 0.145)
-          b.item(plank, m.dark, xx, y + 4.12, z, 2.66, 0.146, 0.17)
-          b.item(pennant, m.silk, xx - s * 0.56, y + 2.49, z, 0.93, 3.12, 1)
-          this.lantern(t, xx + s * 0.78, y + 3.55, z)
-          this.lantern(t, 4.24 * s, pr.height(s * 4.24, z + 1.9), z + 1.9, true)
-          for (let k = 0; k < 3; k++) b.prop('fern', s * (3.85 + r()), y, z - r() * 3, 1.82, r() * 6)
-        }
-        for (let j = 0; j < 72; j++) {
-          const z = 4649 - j * 0.94,
-            x = s * 5.75
-          b.item(plank, m.timber, x, pr.height(x, z) + 0.009, z, 2.28, 0.105, 0.946)
-        }
-        for (let j = 0; j < 12; j++) {
-          let x = s * (4.85 + r() * 1.15),
-            z = 4646 - j * 0.33
-          this.bamboo(t, x, pr.height(x, z), z, 1.01 + r() * 0.36, r() * 6)
-        }
-        b.prop('pine', s * 7.85, pr.height(s * 7.85, 4638), 4638, 1.66, PI * s)
-      }
-    }
+    landscape(this, t, x0, z0, within)
     for (const x of pr.data.bridges)
       if (within(x, 0)) {
         wharf(this, t, x)
@@ -466,34 +464,6 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
         }
         for (const z of [-22, 22]) this.gate(t, x, pr.height(x, z), z, 0, false, 8.9)
       }
-    for (let i = 0; i < 84; i++) {
-      const x = x0 + r() * W,
-        z = z0 + r() * W,
-        y = pr.sample(x, z),
-        d = pr.sample(x, z, 1)
-      if (d < 4.5 || Math.abs(z) < 23 || !clearance(x, z, i % 17 ? 3.6 : 10)) continue
-      const size = 0.77 + r() * 0.79
-      if (i % 17 === 0 && d > 20) {
-        b.prop('cliff', x, y - 2, z, size * 4.91, r() * 6.28)
-        this.block(t, x, z, 4.1)
-      } else if (i % 9 === 0 && d > 10) {
-        b.prop(i % 2 ? 'tree' : 'pine', x, y - 0.23, z, 1.93 * size, r() * 6.28)
-        this.block(t, x, z, 0.4)
-      } else if (i % 5 === 0 && d > 8 && (z > 1000 || (Math.abs(z) < 1000 && i % 2 === 0))) {
-        for (let k = 0; k < 6; k++) {
-          const px = x + Math.cos(k * 5) * 1.42,
-            pz = z + Math.sin(k * 5) * 1.39
-          this.bamboo(t, px, pr.height(px, pz), pz, size * (0.77 + r() * 0.36), r() * 6)
-        }
-      } else if (i % 5 === 0 && d > 8 && z < -1000) {
-        if (z >= -3000) b.prop('pine', x, y - 0.1, z, size * 1.57, r() * 6.28)
-        else {
-          b.prop('log', x, y - 0.13, z, size * 1.33, r() * 6.28)
-          b.prop('boulder', x + 0.6, y - 0.15, z, size * 1.73, r() * 6.28)
-        }
-      } else if (i % 3 === 0) b.prop(i % 2 ? 'fern' : 'shrub', x, y - 0.043, z, size * 2, r() * 6)
-      else if (i % 2) b.prop('boulder', x, y - 0.19, z, 3.35 * size, r() * 6)
-    }
     for (let i = 0; i < 95; i++) {
       const x = x0 + r() * W,
         z = z0 + r() * W,
@@ -623,37 +593,11 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
         }
         if ((n + s * 5) % 3 !== 0) this.lantern(t, o.x, o.y, o.z, true)
         if (!main && n % 3) continue
-        if (n % 7 === 0) {
-          const hut = point(s * 14, 2)
-          if (
-            pr.sample(hut.x, hut.z, 1) > 8 &&
-            !this.seeds.some((s) => Math.hypot(s.x - hut.x, s.z - hut.z) < 6)
-          ) {
-            this.pagoda(b, hut.x, hut.y, hut.z, 1 + (n % 2), 8.5)
-            this.block(t, hut.x, hut.z, 3.1)
-          }
-        } else if ((n * 17 + s * 5 + 20) % 9 < 5) {
-          const v = point(s * (8.7 + (n % 3)), 2)
-          if (pr.sample(v.x, v.z, 1) > 6) {
-            b.prop(
-              n % 3 === 1 ? 'tree' : n % 3 ? 'pine' : 'log',
-              v.x,
-              v.y - 0.12,
-              v.z,
-              1.3 + (n % 5) * 0.26,
-              n * 0.58,
-            )
-            verge(this, t, v.x, v.z, rng(n + 47))
-          }
-        } else {
-          for (let i = -3; i <= 3; i++) {
-            const c = point(s * 9, i * 2.15)
-            if (pr.sample(c.x, c.z, 1) < 4 || this.seeds.some((s) => Math.hypot(s.x - c.x, s.z - c.z) < 3.1))
-              continue
-            const h = 1.85 + Math.sin(i * 6.9 + n) * 1.1
-            b.item(plank, m.rock, c.x, c.y + h * 0.5 - 0.28, c.z, 1.28, h + 0.68, 2.18, heading)
-            b.item(plank, m.roof, c.x, c.y + h, c.z, 1.64, 0.22, 2.24, heading)
-            this.block(t, c.x, c.z, 0.92)
+        if (n % 4 === 0) {
+          const c = point(s * 6.7, 3.4)
+          if (pr.sample(c.x, c.z, 1) > 4.8) {
+            const kind = n % 12 === 0 ? 'pine' : 'tree'
+            b.prop(kind, c.x, c.y - 0.17, c.z, 1.6, n)
           }
         }
       }

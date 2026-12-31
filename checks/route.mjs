@@ -165,3 +165,80 @@ j.newGame(1)
 assert.notEqual(j.data.passages, old)
 assert(stories.list().every((q) => !q.done))
 console.log('Five story sites, 14 objectives and the two moving gate leaves passed.')
+
+// A single walk surface underpins the drawn rooms, navigation and actor collision.
+const { rooms, links, mechanisms, lifts, blocked, below, floorY, directions, cells } =
+  await import('../public/game/depths.js')
+assert.equal(rooms.length, 9)
+assert.equal(links.length, 12)
+assert.equal(lifts.length, w.shafts.length)
+assert.equal(mechanisms.length, 4)
+assert.equal(floorY(0) - floorY(-108), 11)
+assert.ok(blocked(12, -28) && blocked(-8, -8))
+w.under = { active: true, hit: blocked, height: (_, z) => floorY(z) }
+for (const [a, b] of links) {
+  for (const [start, end] of [
+    [rooms[a], rooms[b]],
+    [rooms[b], rooms[a]],
+  ]) {
+    const point = below(start.x, start.z)
+    const dx = (end.x - start.x) / 108,
+      dz = (end.z - start.z) / 108
+    for (let k = 0; k < 108; k++) {
+      const prev = point.y
+      w.move(point, new T.Vector3(dx, 0, dz))
+      assert(Math.abs(prev - point.y) < 0.15)
+    }
+    assert(dist(point, end) < 0.01, 'Blocked passage to ' + end.name)
+  }
+}
+for (const a of [...lifts, ...mechanisms])
+  for (const b of [...lifts, ...mechanisms]) {
+    const point = a.pos.clone()
+    for (const target of directions(point, b.pos)) {
+      const delta = target.clone().sub(point)
+      delta.y = 0
+      w.move(point, delta)
+    }
+    assert(dist(point, b.pos) < 0.01, 'Guided walk to ' + (b.name || b.id))
+  }
+w.under = null
+for (const s of w.shafts) {
+  w.stream(s.pos)
+  assert(!w.hit(s.pos.x, s.pos.z), 'Lift blocked at ' + s.name)
+}
+const plots = Array.from(w.plots.lots.values()).flat()
+for (const type of ['keep', 'farm', 'house']) assert(plots.filter((p) => p.type === type).length > 30)
+const { channels, bend } = await import('../public/game/estuary.js')
+for (const base of channels) {
+  const z = bend(0, base)
+  w.stream(pr.point(0, z))
+  assert([...w.tiles.values()].some((t) => t.waterways > 0))
+}
+w.stream(start)
+const tiles = [...w.tiles.values()]
+assert(tiles.reduce((n, t) => n + t.trees, 0) > 90)
+assert(tiles.some((t) => t.fields > 0))
+assert(!w.hit(5.1, 4641), 'Market chest is clear of new stalls')
+assert(w.hit(-9, 4643), 'A market wall cannot be walked through')
+assert(w.hit(-14, 4598), 'Castle plinth blocks movement')
+console.log(
+  'Rainworks',
+  cells.size,
+  'floor cells, 24 corridor walks, 81 guided walks, all lifts and waterways verified',
+)
+
+for (const a of pr.data.bridges)
+  for (const side of [-1, 1])
+    for (const sign of [-1, 1]) {
+      const x = a + sign * (15 + (side === sign ? 5 : 0)) + 3
+      const landing = pr.point(x, side * 21)
+      w.stream(landing)
+      w.move(landing, new T.Vector3(0, 0, -7 * side))
+      assert(
+        Math.abs(landing.z - 14 * side) < 0.05 && Math.abs(landing.y - 1.19) < 0.01,
+        'Walk down to the ferry',
+      )
+      assert(w.hit(x, side * 11), 'End of dock at the deep river')
+    }
+console.log('All 40 landings accessible from the bank')

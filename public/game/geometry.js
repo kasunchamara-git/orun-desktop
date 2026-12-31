@@ -58,9 +58,7 @@ export const roof = surface(
   42,
   (u, v) => [
     (u - 0.5) * (0.08 + 0.92 * v),
-    Math.pow(1 - v, 1.73) +
-      0.36 * Math.pow(Math.abs(u * 2 - 1), 4) * v +
-      0.023 * Math.cos(42 * Math.PI * u),
+    Math.pow(1 - v, 1.73) + 0.36 * Math.pow(Math.abs(u * 2 - 1), 4) * v + 0.023 * Math.cos(42 * Math.PI * u),
     0.04 + 0.46 * v,
   ],
   5,
@@ -188,11 +186,12 @@ export class Batch {
       mesh.castShadow = !lit && geo !== leaves && geo !== orb
       mesh.receiveShadow = !lit
       // Thin out costly fern and cliff scans before submitting the instance buffer.
-      if ((geo.index?.count || 0) >= 3000 && this.assets) {
+      if ((geo.userData.range || (geo.index?.count || 0) >= 3000) && this.assets) {
         mesh.userData.batch = matrices
-        mesh.userData.range = geo.index.count > 15000 ? 35 : geo.index.count > 11000 ? 57 : 77
+        mesh.userData.range =
+          geo.userData.range ?? (geo.index.count > 15000 ? 35 : geo.index.count > 11000 ? 57 : 77)
         mesh.frustumCulled = false
-        if (geo.index.count > 15000) mesh.castShadow = false
+        if (geo.userData.range || geo.index?.count > 15000) mesh.castShadow = false
       }
       if (lit) glow(mesh)
       this.group.add(mesh)

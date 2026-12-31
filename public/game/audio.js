@@ -98,6 +98,18 @@ export class Sound {
       this.tone(112, 0.31, 0.36, 'music', 42)
       this.tone(1700, 0.12, 0.19, 'music', 93, 0.04, true)
     }
+    const indoor = g.under.active
+    if (this.indoor !== indoor) {
+      this.indoor = indoor
+      this.streams.weather?.amp.gain.setTargetAtTime(indoor ? 0.035 : 1, this.ctx.currentTime, 0.26)
+    }
+    if (indoor) {
+      if ((this.wind -= dt) < 0) {
+        this.wind = 1 + Math.random() * 2.8
+        this.tone(940, 0.53, 0.11, 'weather', 470, 0, false, g.hero.pos)
+      }
+      return
+    }
     if ((this.thunder -= dt) < 0) {
       this.thunder = 11 + Math.random() * 19
       this.tone(138, 3, 0.65, 'weather', 42, 0, true)
@@ -111,8 +123,9 @@ export class Sound {
   }
   step(w, p) {
     const d = w.province.sample(p.x, p.z, 1)
-    const f =
-      Math.abs(p.z) < 20 || (Math.abs(p.x) > 4.5 && Math.abs(p.x) < 7 && p.z > 4580)
+    const f = w.under?.active
+      ? 1240
+      : Math.abs(p.z) < 20 || (Math.abs(p.x) > 4.5 && Math.abs(p.x) < 7 && p.z > 4580)
         ? 190
         : Math.abs(p.z) < 28
           ? 3300

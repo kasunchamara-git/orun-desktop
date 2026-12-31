@@ -107,6 +107,7 @@ export function utilities(c, id) {
     c.eyeCd = c.charm(4) ? 10 : 15
     c.fx.ring(c.hero.pos, 0x69e7fa, 49, 1.6)
     c.game.sound.fx('ghost')
+    if (c.game.under?.active) return
     for (const q of c.j.quests)
       if (q.clue && dist(q.clue, c.hero.pos) < 16 && !c.j.data.traced.includes(q.id)) {
         c.j.data.traced.push(q.id)

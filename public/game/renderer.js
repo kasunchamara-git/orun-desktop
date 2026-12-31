@@ -143,14 +143,17 @@ export class Renderer {
     }
   }
   render(p, hit, pulse = 0, ink = 0) {
-    const area = biome(p.z)
-    this.scene.background.lerp(new T.Color(area.fog), 0.055)
-    this.scene.fog.color.copy(this.scene.background)
-    this.scene.fog.density += (area.density * (this.cfg.fog ? 1 : 0.81) - this.scene.fog.density) * 0.055
+    if (!this.interior) {
+      const area = biome(p.z)
+      this.scene.background.lerp(new T.Color(area.fog), 0.055)
+      this.scene.fog.color.copy(this.scene.background)
+      this.scene.fog.density += (area.density * (this.cfg.fog ? 1 : 0.81) - this.scene.fog.density) * 0.055
+    }
     this.mix.uniforms.pulse.value = pulse
     this.mix.uniforms.clock.value = performance.now() * 0.001
     this.mix.uniforms.ink.value = ink
-    const { r, cam, scene, sun, copy, quad } = this
+    const { r, cam, sun, copy, quad } = this
+    const scene = this.interior || this.scene
     sun.position.copy(p).add(V(-21, 29, -13))
     sun.target.position.copy(p)
     this.rim.position.copy(p).add(V(-1, 2.54, 1.14))

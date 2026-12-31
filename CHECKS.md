@@ -2,6 +2,12 @@
 
 This build was exercised on Linux in Chromium with WebGL2 software rendering. The browser test harness inspected actual WebGL output, console messages and network responses. Hardware frame rate, controller support, mobile devices and external hosting were outside the test scope. Play with mouse and keyboard.
 
+## The Rainworks 0.10
+
+- The core build verified 161 local dependencies and measured 128.4 MiB across 180 public files. The optional HD paving bank was not installed for these tests.
+- The route checks cover 100 site plans, 100 climbable ridges, ten seals and all five story sites. They also check the approaches to all 40 ferry landings, both directions of the 12 underground links and 81 room-to-room navigation cases.
+- The Chromium suite passed 237 gameplay checks, including the descent, map, feeder wheels, final regulator, persistent progress and return to daylight. The harness uses controlled game time and positions the player for individual tests. The screenshots in [the guide](Design/Rainworks.md) were captured in the game using the core assets.
+
 ## Hands of Orun 0.9
 
 - The core build verified 153 local dependencies. The public tree measured 128.4 MiB. A local HTTP check retrieved the title screen and updated entry module on port 5173.

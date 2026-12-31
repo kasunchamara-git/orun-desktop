@@ -96,6 +96,26 @@ try {
     gl.readPixels(45, 50, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
     if (!pixels[3] || gl.getError() !== gl.NO_ERROR) throw Error('WebGL output failed')
   })
+  await p.evaluate(async () => {
+    const g = await (await import('./game/main.js')).ready
+    g.begin()
+    g.resetAt(g.world.shafts[0].pos)
+    g.simulate(0.05)
+    g.interact()
+    if (!g.under.active)
+      throw Error(
+        'Descent failed ' +
+          JSON.stringify([g.menu, g.trial, g.near?.kind, g.combat.move?.kind, g.combat.engaged]),
+      )
+    g.frame(0.06)
+    const gl = g.display.r.getContext()
+    const px = new Uint8Array(4)
+    gl.readPixels(55, 55, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
+    if (!px[3] || gl.getError() !== gl.NO_ERROR) throw Error('Lower world failed to render')
+    g.resetAt(g.j.shrines[0])
+    g.frame(0.04)
+    if (g.display.interior || gl.getError() !== gl.NO_ERROR) throw Error('Return to surface failed')
+  })
   const hd = await p.evaluate(async () => {
     const g = await (await import('./game/main.js')).ready
     if (!g.assets.courts?.hashes?.[95]) return false

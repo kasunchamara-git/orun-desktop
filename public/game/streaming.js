@@ -172,7 +172,7 @@ export class RegionAssetStreamer {
           o.geometry,
           o.material,
           p.x,
-          this.game.world.height(p.x, p.z) + (p.lift || 0),
+          this.game.pr.height(p.x, p.z) + (p.lift || 0),
           p.z,
           s,
           s,

@@ -696,6 +696,84 @@ export async function test(page) {
     assert(next.hp < next.hpMax && e.hp === e.hpMax - 1, 'return cut respects a lock switch')
     g.resetAt(j.shrines[0])
     tick(0.1)
+    g.resetAt(g.pr.point(-33, 4409))
+    g.yaw = 1.12
+    g.camera(0.1)
+    assert(
+      g.cam.position.y > g.pr.sample(g.cam.position.x, g.cam.position.z) + 0.45,
+      'camera clears the tributary',
+    )
+    const { lifts, mechanisms, blocked } = await import('./game/depths.js')
+    j.newGame(1)
+    g.resetAt(j.shrines[0])
+    g.open('Journal')
+    ui.activate('shaft:0')
+    assert(j.pin === w.shafts[0].pos, 'Journal points to the first descent')
+    h.pos.copy(j.pin)
+    tick(0.04)
+    assert(g.near?.kind === 'lift', 'surface hoist')
+    c.hp = 67
+    c.sparks = 4
+    c.meds[0] = 2
+    testKey('KeyG')
+    testKey('KeyG', false)
+    tick(0.07)
+    assert(g.under.active && g.display.interior === h.node.parent && h.pos.y === -44, 'separate lower world')
+    assert(!story.root && c.live.length === 0 && !g.near, 'no surface interactions or immediate rebound')
+    assert(c.hp === 67 && c.sparks === 4 && c.meds[0] === 2, 'descent preserves supplies')
+    const firstZ = h.pos.z
+    testKey('KeyW')
+    tick(0.45)
+    testKey('KeyW', false)
+    tick(0.28)
+    assert(h.pos.z < firstZ - 2 && !blocked(h.pos.x, h.pos.z), 'walk in Chainwell')
+    g.open('Map')
+    assert(
+      document.querySelector('.lowerMap') && !document.getElementById('atlas'),
+      'local map replaces atlas',
+    )
+    const follow = (id, point) => {
+      g.open('Map')
+      ui.activate('lower:' + id)
+      g.guide()
+      for (let i = 0; i < 1350 && g.course.length; i++) tick(0.032)
+      tick(0.27)
+      assert(h.pos.distanceTo(point) < 1.55, 'guided lower walk ' + id + ' from ' + g.area)
+    }
+    follow(8, mechanisms[3].pos)
+    g.interact()
+    assert(j.data.valves.length === 0 && g.message.includes('three feeder'), 'regulator needs feeders')
+    for (const i of [1, 0, 2, 3]) {
+      follow(5 + i, mechanisms[i].pos)
+      assert(g.near?.kind === 'valve' && g.near.id === i, 'wheel in range ' + i)
+      g.interact()
+      const bag = j.data.bag.join()
+      g.interact()
+      assert(j.data.bag.join() === bag && j.data.valves.includes(i), 'valve pays once ' + i)
+    }
+    assert(
+      new Journey(g.pr).data.valves.length === 4 && j.seal === 0,
+      'saved the Rainworks independently of seals',
+    )
+    for (const i of [4, 3, 2, 1, 0]) {
+      follow(i, lifts[i].pos)
+      g.interact()
+      tick(0.04)
+      assert(
+        !g.under.active && h.node.parent === g.scene && h.pos.distanceTo(w.shafts[i].pos) < 0.1,
+        'return lift ' + i,
+      )
+      if (i !== 0) {
+        g.interact()
+        tick(0.06)
+        assert(g.under.active, 're-enter lift ' + i)
+      }
+    }
+    assert(j.data.depths.length === 9, 'all nine chambers discovered')
+    j.newGame(1)
+    assert(!j.data.valves.length && !j.data.depths.length, 'new journey clears the works')
+    g.resetAt(j.shrines[0])
+    tick(0.08)
     return passed
   })
 }
