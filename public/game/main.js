@@ -1,3 +1,4 @@
+import { Passages } from './passages.js'
 import { Stonework } from './stonework.js'
 import { RegionAssetStreamer } from './streaming.js'
 import { initCodecs, closeCodecs, rainForce, setCap } from './assets.js'
@@ -62,6 +63,7 @@ class Game {
     this.waves = []
     this.menu = 'Home'
     this.combat = new Combat(this)
+    this.passages = this.world.passages = new Passages(this)
     this.input = new Input(this)
     this.stonework = new Stonework(this)
     this.streamer = new RegionAssetStreamer(this)
@@ -169,6 +171,9 @@ class Game {
     this.hero.slow = 0
     this.hero.spin = 0
     this.combat.reset()
+    if (this.passages.posts.includes(this.j.pin)) this.j.mark(null, '')
+    this.passages.reset()
+    for (const weapon of this.hero.weapons) weapon.visible = true
     this.world.stream(p)
     this.npc?.dispose()
     this.npc = null
@@ -273,11 +278,22 @@ class Game {
   }
   guide() {
     if (this.trial || this.combat.engaged || this.combat.downed) return
+    if (this.passages.action) return
     if (this.course.length) {
       this.course = []
       return
     }
-    this.course = this.pr.path(this.hero.pos, this.j.goal)
+    const target = this.j.goal
+    if (
+      this.passages.active === 0 &&
+      this.j.data.passages.loom === 3 &&
+      dist(this.hero.pos, this.passages.resident.pos) < 13
+    )
+      return this.note('Walk beside Sen until he reaches shelter')
+    this.course =
+      dist(this.hero.pos, target) < 40 && this.passages.posts.includes(target)
+        ? [target.clone()]
+        : this.pr.path(this.hero.pos, target)
     this.stuck = 0
     this.lastPlace = this.hero.pos.clone()
   }
@@ -305,6 +321,7 @@ class Game {
       c = this.combat,
       p = this.hero.pos
     if (this.trial) return
+    this.passages.tick(dt)
     const place = nearest(p, j.locations, 178),
       index = j.locations.indexOf(place)
     this.area = index >= 0 ? this.pr.data.sites[index][2] : 'High country'
@@ -373,14 +390,38 @@ class Game {
       return
     }
     if (chest) this.near = { kind: 'treasure', label: 'Open ' + chest.name, item: chest }
-    if (j.pin && dist(j.pin, p) < 1.25 && !j.quests.some((q) => q.pos === j.pin)) j.mark(null, '')
+    const nearby = this.passages.nearby()
+    if (nearby && (this.near?.kind !== 'talk' || nearby.range < dist(person.pos, p))) this.near = nearby
+    if (
+      j.pin &&
+      !this.passages.posts.includes(j.pin) &&
+      dist(j.pin, p) < 1.25 &&
+      !j.quests.some((q) => q.pos === j.pin)
+    )
+      j.mark(null, '')
   }
   interact() {
     if (!this.near || this.combat.engaged || this.combat.downed || this.trial) return
     const { kind, item } = this.near
+    if (this.passages.action) return
+    if (kind === 'passage') return this.passages.use()
     this.sound.fx('bell')
     if (kind === 'sealed') return
     if (kind === 'talk') {
+      if (this.contact === this.contacts[0]) {
+        const stage = this.j.data.passages.loom
+        return this.note(
+          'Tavi   /   ' +
+            [
+              'Sen is behind that gate. I left the key by the cart. Look for my strip of red cloth.',
+              'See the two brass rings? Lift the bar between them.',
+              'Sen is still in irons. Cut him loose before the patrol comes back.',
+              'Bring him through the gate. Slowly. His legs have forgotten the road.',
+              'Seventy-two. I counted his pulse without a drop of rain.',
+            ][stage],
+          4800,
+        )
+      }
       const hill = this.pr.hills[this.contact.summit]
       if (hill) {
         if (this.j.data.summits.includes(hill.id)) {
@@ -418,7 +459,8 @@ class Game {
     const p = this.hero.pos,
       c = this.combat,
       cam = this.cam
-    const fov = 57 + (this.cfg.dynamic ? Math.min(1, c.pulse * 4) * 7 : 0)
+    const zoom = this.cfg.dynamic ? this.passages.zoom : 0
+    const fov = 57 - 7 * zoom + (this.cfg.dynamic ? Math.min(1, c.pulse * 4) * 7 : 0)
     cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 15))
     cam.updateProjectionMatrix()
     if (this.ui.openedFromHome) {
@@ -436,7 +478,7 @@ class Game {
     }
     const cinematic = c.cutscene > 0,
       yaw = this.yaw + (cinematic ? 1.1 : 0)
-    const r = cinematic ? 2.6 : focus ? 4.75 : 3.78
+    const r = cinematic ? 2.6 : focus ? 4.75 : 3.78 - 0.55 * zoom
     const center = p.clone().add(V(0, cinematic ? 1.1 : 1.4, 0)),
       right = dir(yaw - Math.PI / 2)
     const lift = Math.max(0, this.hero.body.position.y - this.hero.baseLift)
@@ -472,6 +514,8 @@ class Game {
     center.addScaledVector(right, cinematic ? -0.42 : focus ? 0.02 : 0.39)
     if (focus) center.y += clamp((focus.pos.y - p.y) * 0.4, -0.72, 0.75) - 0.18
     if (flank) center.lerp(flank.pos, 0.13)
+    if (zoom && this.passages.action)
+      center.lerp(this.passages.action.pos.clone().add(V(0, 1.15, 0)), 0.5 * zoom)
     cam.lookAt(center)
     cam.updateMatrixWorld()
   }
@@ -516,6 +560,7 @@ class Game {
   }
   dispose() {
     this.disposed = true
+    this.passages.reset()
     this.stonework.clear()
     this.streamer.dispose()
     closeCodecs()

@@ -166,11 +166,7 @@ export class Effects {
     this.arc.visible = false
     scene.add(this.arc)
     this.tmp = new T.Object3D()
-    this.sparks = new T.InstancedMesh(
-      new T.OctahedronGeometry(1),
-      new T.MeshBasicMaterial({ ...blend }),
-      420,
-    )
+    this.sparks = new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshBasicMaterial({ ...blend }), 420)
     scene.add(glow(this.sparks))
     this.sparks.frustumCulled = false
     this.sparks.count = 0
@@ -275,6 +271,7 @@ export class Effects {
       this.markers.setColorAt(n++, new T.Color(col))
     }
     if (c.eye > 0) {
+      if (!c.game.trial) c.game.passages.markers(mark)
       for (const it of w.items)
         if (it.group.visible) mark(it.group.position, it.type === 'memory' ? 0x62deff : 0xffbf42)
       for (const g of [...w.breakables, ...w.gates]) if (!g.dead) mark(g.pos, 0x9fffd2)

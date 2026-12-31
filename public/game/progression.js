@@ -8,6 +8,7 @@ export const prices = [
 ]
 export const blank = () => ({
   chapter: 0,
+  passages: { loom: 0, kiln: 0, boats: false, song: false, sluice: '' },
   open: [],
   checkpoint: 0,
   shrines: [0],

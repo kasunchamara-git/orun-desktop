@@ -95,6 +95,65 @@ export async function test(page) {
     }
     g.resume()
     g.resetAt(j.shrines[0])
+    tick(0.016)
+    const story = g.passages,
+      [loom, kiln, river, drum, crown] = story.sites
+    const at = (pos, dz = 1.2) => {
+      h.pos.copy(pos)
+      h.pos.z += dz
+      h.pos.y = w.height(h.pos.x, h.pos.z)
+      tick(0.16)
+    }
+    const help = (pos, dz) => {
+      at(pos, dz)
+      assert(g.near?.kind === 'passage', 'interaction ' + pos.x + ' / ' + pos.z + ' ' + g.near?.kind)
+      testKey('KeyG')
+      testKey('KeyG', false)
+      tick(0.92)
+    }
+    assert(w.hit(0, 4631) && !w.sight(loom[0], loom[2]), 'shut gate blocks sight and movement')
+    g.guide()
+    tick(0.8)
+    assert(
+      !g.course.length && h.pos.z > 4631 && g.near?.label === 'Inspect the lock',
+      'Windstep stops at lock',
+    )
+    g.interact()
+    assert(j.pin === loom[0], 'key hint')
+    help(loom[0])
+    assert(story.data.loom === 1 && j.pin === loom[1] && !story.key.visible, 'ward key')
+    g.resetAt(j.shrines[0])
+    at(loom[1])
+    g.interact()
+    tick(0.52)
+    assert(!w.hit(0, 4631) && story.action?.kind === 'work', 'opening gate swings clear')
+    tick(1)
+    assert(story.data.loom === 2 && w.sight(loom[0], loom[2]), 'open passage')
+    help(loom[2], -0.8)
+    assert(story.data.loom === 3 && !story.barrier.visible, 'untie Sen')
+    const waiting = story.resident.pos.clone()
+    tick(0.18)
+    assert(story.resident.pos.z > waiting.z, 'Sen walks out')
+    at(loom[3])
+    const stopped = story.resident.pos.clone()
+    tick(0.5)
+    assert(story.resident.pos.equals(stopped) && story.data.loom === 3, 'escort waits for player')
+    at(loom[1], 3.25)
+    tick(2.3)
+    at(loom[3])
+    tick(4.5)
+    assert(story.data.loom === 4 && c.meds[0] === 4 && !j.pin, 'escort arrival')
+    const saved = JSON.parse(localStorage.getItem('orun5/journey'))
+    assert(saved.passages.loom === 4, 'persistent rescue')
+    const reward = j.data.bag.slice()
+    help(loom[3])
+    assert(
+      j.data.bag.every((n, i) => n === reward[i]),
+      'rescue grants one reward',
+    )
+    g.resetAt(j.shrines[0])
+    tick(0.1)
+    assert(!w.hit(0, 4631) && story.resident.pos.equals(loom[3]) && c.meds[0] === 4, 'open street on return')
     g.guide()
     tick(1.6)
     assert(c.engaged && !g.course.length, 'Windstep interrupts at first patrol')
@@ -517,6 +576,126 @@ export async function test(page) {
       )
     }
     g.resetAt(j.shrines[0])
+    j.newGame(1)
+    g.resetAt(kiln[0])
+    help(kiln[0])
+    help(kiln[2])
+    assert(
+      story.data.kiln === 5 && story.reeds[0].visible && !story.reeds[1].visible,
+      'reeds in either order',
+    )
+    g.resetAt(kiln[1])
+    help(kiln[1])
+    help(kiln[0])
+    c.guard = 0
+    c.request('dew')
+    assert(story.data.kiln === 8 && c.guard === 12, 'potter treatment')
+    g.resetAt(river[0])
+    help(river[1])
+    tick(8.25)
+    assert(!story.data.boats && !story.tide, 'tide resets')
+    help(river[0])
+    help(river[1])
+    assert(story.data.boats && !story.skiffs[0].chain.visible && story.release > 0, 'boats leave')
+    g.resetAt(g.pr.point(-88, 18))
+    tick(0.1)
+    c.sparks = 0
+    c.request('edgeA')
+    assert(c.move?.dest?.z === -22 && !c.sparks, 'free anchor after rescue')
+    g.resetAt(drum[0])
+    help(drum[0])
+    assert(!story.tune, 'wrong bell resets')
+    for (const n of [2, 0, 1]) help(drum[n])
+    assert(story.data.song && story.local.done, 'three notes')
+    g.resetAt(crown[0])
+    help(crown[1])
+    assert(!story.data.sluice, 'choice requires confirmation')
+    help(crown[1])
+    assert(story.data.sluice === 'ward' && !story.options().length, 'permanent diversion')
+    e = testFight()
+    c.hp -= 20
+    c.defend(true)
+    c.incoming(e, 'n')
+    c.defend(false)
+    assert(c.reed > 0.77 && c.hp === c.maxHP - 16, 'deflect links to bell and ward')
+    const beforeCut = e.hp
+    testKey('KeyA')
+    c.request('swift')
+    testKey('KeyA', false)
+    assert(c.move?.kind === 'reed' && e.hp === beforeCut, 'deliberate return')
+    tick(0.28)
+    assert(e.hp < beforeCut && h.pos.x < -0.6 && !w.hit(h.pos.x, h.pos.z), 'steer left around parried foe')
+    e = testFight()
+    c.request('kick')
+    tick(0.29)
+    const afterKick = e.hp
+    c.request('leap')
+    tick(0.28)
+    assert(
+      c.move?.kind === 'vaultCut' && h.body.position.y > h.baseLift + 1 && e.hp < afterKick,
+      'vaulting cut',
+    )
+    const afterVault = e.hp
+    c.request('swift')
+    tick(0.65)
+    assert(c.move === null && e.hp < afterVault && h.body.position.y === h.baseLift, 'dive after vault')
+    g.resetAt(j.shrines[0])
+    c.request('slide')
+    tick(0.24)
+    c.request('leap')
+    tick(0.78)
+    assert(h.pos.z < 4641, 'slide long jump')
+    g.open('Journal')
+    ui.activate('help:0')
+    assert(!g.menu && j.pin === loom[0], 'track rescue from journal')
+    g.begin(true)
+    assert(!story.root && !w.hit(0, 4631) && c.meds[0] === 3, 'trial isolated')
+    g.begin(false)
+    assert(story.data.loom === 0 && w.hit(0, 4631), 'new journey restores gate')
+    // A save from 0.8 has no passage fields. Rehydrate it without losing campaign progress.
+    const { Journey } = await import('./game/progression.js')
+    const prior = { ...j.data, chapter: 6 }
+    delete prior.passages
+    localStorage.setItem('orun5/journey', JSON.stringify(prior))
+    const old = new Journey(g.pr)
+    assert(old.seal === 6 && old.data.passages.loom === 0, 'Highroads save migration')
+    j.save()
+    at(loom[0])
+    g.interact()
+    tick(0.26)
+    g.resetAt(j.shrines[0])
+    tick(0.04)
+    assert(story.data.loom === 0 && story.key.visible, 'interrupted interaction never grants a key')
+    j.newGame(1) // The two outcomes are mutually exclusive within a campaign.
+    g.resetAt(crown[0])
+    help(crown[0])
+    help(crown[0])
+    const { signature } = await import('./game/bosses.js')
+    const sova = c.spawn({ ...j.enemies[9], pos: g.pr.point(110, -4649) })
+    sova.phase = 1
+    signature(c, sova)
+    assert(c.hazards.find((it) => it.kind === 'geyser').delay === 1.23, 'relief wheel changes phase two')
+    e = testFight()
+    c.defend(true)
+    c.incoming(e, 'n')
+    c.defend(false)
+    tick(0.68)
+    c.request('swift')
+    assert(c.move.kind === 'swift', 'missed counter opportunity returns to ordinary cuts')
+    e = testFight()
+    c.defend(true)
+    c.incoming(e, 'n')
+    c.defend(false)
+    const next = c.spawn({ ...j.enemies[11], pos: g.pr.point(2.2, 4646) })
+    next.alert = true
+    next.state = 'recover'
+    next.timer = 4
+    c.lock = next
+    c.request('swift')
+    tick(0.4)
+    assert(next.hp < next.hpMax && e.hp === e.hpMax - 1, 'return cut respects a lock switch')
+    g.resetAt(j.shrines[0])
+    tick(0.1)
     return passed
   })
 }

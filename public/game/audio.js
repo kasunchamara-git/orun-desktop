@@ -168,6 +168,17 @@ export class Sound {
     this.origin = pos
     const ping = (f, t, k = 1) => this.tone(f, t, 0.15 * k, 'combat', f * 0.96)
     switch (name) {
+      case 'latch':
+        this.tone(740, 0.09, 0.21, 'combat', 176, 0, true)
+        this.tone(122, 0.38, 0.19, 'combat', 49, 0.05)
+        this.tone(398, 0.44, 0.1, 'combat', 113, 0.09, true)
+        break
+      case 'chime':
+        for (const k of [1, 2.1, 3.28]) {
+          const f = [221, 332, 485][count] * k
+          this.tone(f, 1.85 / k, 0.21 / k, 'combat', f * 0.997)
+        }
+        break
       case 'whisper':
         this.tone(2400, 2, 0.16, 'weather', 410, 0, true)
         this.tone(600, 1.8, 0.11, 'weather', 1370, 0.3, true)

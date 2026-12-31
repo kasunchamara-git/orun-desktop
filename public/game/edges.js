@@ -18,12 +18,19 @@ export function edge(c, index) {
   const p = c.hero.pos,
     f = c.focus,
     yaw = c.game.yaw
-  if (!c.sparks) return c.note('Rest at a bell to replenish Sparks')
+
   const gate = nearest(
     p,
     c.world.gates.filter((v) => !v.dead && v.gate === index),
     [18, 4, 7, 0][index],
   )
+  const bridge =
+    index === 0 &&
+    !gate &&
+    !f &&
+    c.j.pr.data.bridges.find((x) => Math.abs(x - p.x) < 6 && Math.abs(p.z) < 25 && Math.abs(p.z) > 13)
+  const free = typeof bridge === 'number' && !c.game.trial && c.j.data.passages.boats
+  if (!c.sparks && !free) return c.note('Rest at a bell to replenish Sparks')
   let dest
   if (gate) {
     if (index === 0) dest = gate.pos.clone()
@@ -33,10 +40,7 @@ export function edge(c, index) {
     c.j.save()
     c.fx.burst(gate.pos, 0xff9b3d, 55)
   } else if (index === 0) {
-    const bridge = c.j.pr.data.bridges.find(
-      (x) => Math.abs(x - p.x) < 6 && Math.abs(p.z) < 25 && Math.abs(p.z) > 13,
-    )
-    if (bridge != null && !f) dest = c.j.pr.point(bridge, -Math.sign(p.z) * 22)
+    if (typeof bridge === 'number') dest = c.j.pr.point(bridge, -Math.sign(p.z) * 22)
     else if (!f || dist(p, f.pos) > 18 || !c.world.sight(p, f.pos)) return c.note('Aim at a foe or anchor')
     else {
       c.hero.facing = angle(p, f.pos)
@@ -54,7 +58,7 @@ export function edge(c, index) {
     }
   }
   if (dest && c.world.hit(dest.x, dest.z)) return c.note('Anchor obstructed')
-  c.sparks--
+  if (!free) c.sparks--
   c.rmb = c.shield = false
   c.protect = 0
   c.hero.facing = f ? angle(p, f.pos) : yaw
@@ -119,6 +123,7 @@ export function utilities(c, id) {
     const slot = Number(id === 'lotus')
     if (!c.meds[slot]) return c.note('Rest at a bell')
     c.meds[slot]--
+    if (!c.game.trial && c.j.data.passages.kiln === 8) c.guard = Math.min(c.maxGuard, c.guard + 12)
     if (c.j.data.medicines[slot]) c.tonic = 12
     else {
       c.hp = Math.min(c.maxHP, c.hp + 35 + 10 * c.j.data.potency)

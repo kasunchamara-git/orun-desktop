@@ -1,10 +1,16 @@
 # Orun · The Debt of Rain
 
-**Desktop Web 0.8 · Highroads** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
+**Desktop Web 0.9 · Hands of Orun** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
 
-![Daylight at the Loom Village shrine](Preview/Highroads.jpg)
+![The locked street of Loom Village](Preview/Locked-Street.jpg)
 
-[0.8 player and development handbook](Orun-Desktop-0.8-Handbook.md) · [Character views and weapon references](Art/Highroads/README.md) · [Test coverage](CHECKS.md)
+[0.9 player guide](Design/Hands-of-Orun.md) · [Walkthrough study](Design/Walkthrough-Study.md) · [0.8 player and development handbook](Orun-Desktop-0.8-Handbook.md) · [Character views and weapon references](Art/Highroads/README.md) · [Test coverage](CHECKS.md)
+
+## Hands of Orun
+
+Find the key on the left at the first shrine. Press **G** to take it, open the double doors and cut Sen free. Walk him back to safety. **N** opens the journal with all five new stories. An existing campaign can travel back to the southern shrine from the map. Choosing a new journey replaces your run.
+
+Try a perfect deflect followed by **A** or **D** and a left click to circle your opponent. Connect **P** → **O** → **left click** for a heel kick, vaulting cut and diving finish. The [0.9 guide](Design/Hands-of-Orun.md) covers the medicine quest, boat rescue, bell puzzle and choice at the palace.
 
 ## Highroads
 
@@ -64,7 +70,7 @@ npm start -- 5174
 
 ## Your first fight
 
-The glowing chest on the right, just beyond Tavi, contains enough Blackstone Shards and Sha-Chi Amber for the first upgrade. Stand beside it and press **G**. Press **I**, choose **Temper** under your weapon, then **Resume**. Press **T** to follow the road. Windstep stops as the first assassin engages. If your pointer stays visible after resuming, click the scene once.
+The glowing chest on the right, just beyond Tavi, contains enough Blackstone Shards and Sha-Chi Amber for the first upgrade. Stand beside it and press **G**. Press **I**, choose **Temper** under your weapon, then **Resume**. Once the street is open and Sen is safe, press **T** to follow the road. Windstep stops as the first assassin engages. If your pointer stays visible after resuming, click the scene once.
 
 Watch the shrinking ring and the instruction above the enemy. A gold attack can be guarded. On blue, tap right click just before contact. On red, dodge at the last instant. Both perfect responses carry you behind your opponent and briefly slow them. A regular dodge also gives a short invulnerable interval. A perfect normal deflect hurts posture. When the enemy's gold bar empties, get close and middle-click before the guard recovers.
 
@@ -114,7 +120,7 @@ Gold can be guarded. Tap Deflect just before blue hits or perfectly dodge red fo
 
 Approach a regular enemy from behind while undetected or shatter a guard, then use middle click or L. Repeat within 800 ms if a second target is nearby. Executions replenish Sha-Chi and give one of six Sparks. Rest at a bell to replenish both medicine slots and Sparks. A bell also restores vitality.
 
-See the [0.8 handbook](Orun-Desktop-0.8-Handbook.md) for combat values, controls and the summit directory. The 0.5 handbook is historical.
+See the [0.9 changes](Design/Hands-of-Orun.md) and the [0.8 handbook](Orun-Desktop-0.8-Handbook.md) for combat values, controls and the summit directory. The 0.5 handbook is historical.
 
 ## The province
 

@@ -158,6 +158,10 @@ export function advance(c, a, dt) {
           e.recoil = 5.7
         }
         c.counter = 0.52
+        if (!e.dead) {
+          c.vault = 0.83
+          c.vaultTarget = e
+        }
       }
     }
   }
@@ -178,7 +182,8 @@ export function pose(a, dt) {
   const tell = a.state === 'tell' && !a.flag
   const windup = tell ? clamp((a.duration - a.timer) * 6, 0, 1) : 0
   a.coil = (a.coil || 0) + (windup - (a.coil || 0)) * (1 - Math.exp(-dt * (tell ? 24 : 37)))
-  if (Math.abs(a.twist) < 0.002 && !a.kick && !a.reaction && a.coil < 0.001) return
+  if (Math.abs(a.twist) < 0.002 && !a.kick && !a.reaction && !a.reach && !a.bank && !a.tuck && a.coil < 0.001)
+    return
   const bend = (bone, x, y, z, amount) => {
     const b = a.bones[bone]
     if (!b || !amount) return
@@ -190,6 +195,21 @@ export function pose(a, dt) {
   bend('pelvis', 0, 1, 0, a.twist)
   bend('spine01', 0, 1, 0, -a.twist * 0.6)
   bend('spine03', 0, 1, 0, -a.twist * 0.4)
+  if (a.bank) {
+    bend('spine01', 0, 0, 1, a.bank)
+    bend('spine03', 0, 1, 0, -0.48 * a.bank)
+  }
+  if (a.tuck) {
+    bend('thighl', 1, 0, 0, -1.02 * a.tuck)
+    bend('calfl', 1, 0, 0, 1.33 * a.tuck)
+    bend('thighr', 1, 0, 0, 0.41 * a.tuck)
+    bend('calfr', 1, 0, 0, 0.73 * a.tuck)
+  }
+  if (a.reach) {
+    bend('spine02', 1, 0, 0, 0.28 * a.reach)
+    bend('upperarml', 1, 0, 0, -0.59 * a.reach)
+    bend('lowerarml', 1, 0, 0, -0.32 * a.reach)
+  }
   // Read the attack in the shoulders as well as in the colored cue.
   if (a.coil > 0.001) {
     const high = a.attack === 'b',

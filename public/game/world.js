@@ -110,6 +110,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
     return this.province.height(x, z)
   }
   hit(x, z, pad = 0.34, ignore = null, vault = false) {
+    if (this.passages?.door?.blocks(x, z, pad)) return true
     if (!this.province.safe(x, z)) return true
     for (const c of this.solid)
       if (

@@ -890,3 +890,55 @@ kbd {
     padding: 8px;
   }
 }
+
+#passage {
+  position: absolute;
+  top: max(20%, 121px);
+  right: 3.1%;
+  text-align: right;
+  padding: 7px 14px 8px 33px;
+  background: linear-gradient(90deg, transparent, #071419cd 26%);
+  border-right: 2px solid var(--jade);
+  max-width: min(34vw, 385px);
+}
+#passage small {
+  display: block;
+  color: var(--jade);
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+  font: 11px Mono;
+}
+#passage b {
+  display: block;
+  font: 20px Title;
+  color: var(--paper);
+  margin-top: 4px;
+}
+#waymark {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  text-align: center;
+  padding: 3px 6px;
+  font: 11px Mono;
+  color: #ddfff4;
+  background: #081b1ad6;
+  border-bottom: 1px solid var(--jade);
+  box-shadow: 0 7px 13px #0019166e;
+}
+#waymark::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  top: calc(100% + 5px);
+  left: calc(50% - 5px);
+  background: #206666;
+  border: 1px solid #c2fff7;
+  transform: rotate(45deg);
+}
+.story .benefit {
+  color: var(--jade);
+}
+.story {
+  border-top: 1px solid #bba06c6e;
+}

@@ -1,3 +1,4 @@
+import { offerReed, link, stepLink } from './links.js'
 import { locomotion, aim, technique, advance } from './footwork.js'
 import { edge, utilities } from './edges.js'
 import { phrase, telegraph, signature, stepHazards } from './bosses.js'
@@ -65,6 +66,7 @@ export class Combat {
     this.live = []
     this.velocity = V()
     this.climbing = this.atRidge = false
+    this.hero.bank = this.hero.tuck = this.hero.reach = 0
     this.hero.travelTurn = this.hero.twist = this.hero.kick = 0
     this.hero.body.position.y = this.hero.baseLift
     this.lock = null
@@ -104,6 +106,10 @@ export class Combat {
       holdSwift: 0,
       parries: 0,
       parryTime: 0,
+      reed: 0,
+      vault: 0,
+      reedTarget: null,
+      vaultTarget: null,
       foot: 0,
     })
     this.hp = this.maxHP
@@ -119,7 +125,7 @@ export class Combat {
   rest() {
     this.guard = this.maxGuard
     this.sparks = 6
-    this.meds = [3, 3]
+    this.meds = [!this.game.trial && this.j.data.passages.loom === 4 ? 4 : 3, 3]
   }
   charm(i) {
     return this.j.data.charms.includes(i)
@@ -317,7 +323,7 @@ export class Combat {
       } else this.request('breaker')
       return
     }
-    if (this.move?.kind === 'swift') {
+    if (this.move?.kind === 'swift' || (this.move?.kind === 'reed' && this.recovering)) {
       this.move = null
       this.combo = 0
       this.heavyWindow = 0
@@ -348,7 +354,9 @@ export class Combat {
     if (action === 'crouch' && this.game.input.down.has('step') && !this.engaged && !this.move)
       action = 'slide'
     if (['eye', 'dew', 'lotus', 'crouch', 'cycleEdge'].includes(action)) return utilities(this, action)
-    if (action === 'swift' && this.move?.kind === 'leap' && this.move.time < 0.55) {
+    if (link(this, action)) return
+    if (action === 'swift' && ['leap', 'vaultCut'].includes(this.move?.kind) && this.move.time < 0.55) {
+      if (this.move.dive) return
       this.move.dive = true
       this.hero.swing('Sword_Attack', 1.48, Math.max(0.035, 0.56 - this.move.time))
       return
@@ -363,7 +371,10 @@ export class Combat {
     if (action === 'special' && this.execute && this.move?.kind === 'swift') this.move = null
     this.game.course = []
     if (action === 'dodge') {
-      if (this.dodgeCd > 0 || (this.move && this.move.kind !== 'swift')) {
+      if (
+        this.dodgeCd > 0 ||
+        (this.move && this.move.kind !== 'swift' && !(this.move.kind === 'reed' && this.recovering))
+      ) {
         this.buffer = { action, life: 0.18 }
         return
       }
@@ -532,7 +543,7 @@ export class Combat {
           break
         }
       }
-    if (!this.world.hit(dest.x, dest.z)) {
+    if (!this.world.hit(dest.x, dest.z) && this.world.sight(p, dest)) {
       p.copy(dest)
       p.y = this.world.height(p.x, p.z)
     }
@@ -548,6 +559,7 @@ export class Combat {
     this.buffer = null
     if (this.lock === e) this.game.yaw = this.hero.facing
     this.hero.play('Sword_Idle')
+    offerReed(this, e)
     this.note('GHOST-STEP', 850)
     this.game.sound.fx('ghost')
   }
@@ -745,12 +757,15 @@ export class Combat {
       this.pulse = 0.18
       this.game.sound.fx('clang', e.pos, this.parries)
       this.fx.burst(p, 0xffd89a, Math.min(45, this.parries * 11), 0.35)
+      if (!this.game.trial && this.j.data.passages.sluice === 'ward')
+        this.hp = Math.min(this.maxHP, this.hp + 4)
       if (this.charm(0)) this.hp = Math.min(this.maxHP, this.hp + 6)
       const riposte = this.j.data.weapon === 3 && this.j.data.levels[3] >= 1
       if (riposte) this.hero.swing('Sword_Dash', 1.6, 0.13)
       this.damage(e, riposte ? 27 : 1, kind === 'b' ? 80 : 53, 0xffd49e)
       if (kind === 'b' && !e.dead) this.ghost(e)
       else {
+        offerReed(this, e)
         this.note('PERFECT DEFLECT', 800)
         this.essence = Math.min(100, this.essence + 14)
       }
@@ -773,6 +788,7 @@ export class Combat {
       this.inv = 0.23
       return
     }
+    this.reed = this.vault = 0
     this.stun = 0.28
     this.inv = 0.53
     this.move = null
@@ -961,6 +977,8 @@ export class Combat {
       'chain',
       'pulse',
       'parryTime',
+      'reed',
+      'vault',
       'swapWard',
       'stun',
       'inv',
@@ -974,6 +992,8 @@ export class Combat {
       'cutscene',
     ])
       this[k] = Math.max(0, (this[k] || 0) - dt)
+    if (!this.reed) this.reedTarget = null
+    if (!this.vault) this.vaultTarget = null
     if (this.tonic > 0) {
       this.hp = Math.min(this.maxHP, this.hp + dt * (3 + this.j.data.potency))
       this.guard = Math.min(this.maxGuard, this.guard + dt * 11)
@@ -998,6 +1018,7 @@ export class Combat {
     }
     const h = this.hero,
       a = this.move
+    h.bank = h.tuck = h.reach = 0
     h.kick = h.travelTurn = 0
     h.body.position.y = h.baseLift
     if (a || this.stun) {
@@ -1011,6 +1032,8 @@ export class Combat {
       const prev = a.time
       a.time += dt
       advance(this, a, dt)
+      if (a.kind === 'work' && this.game.passages.active !== 3)
+        h.reach = Math.sin(Math.PI * clamp(a.time / a.length, 0, 1))
       if (a.heading != null && prev < 0.081) {
         const f = Math.min(1, a.time / Math.min(0.08, a.begin))
         h.facing = a.turnFrom + delta(a.heading - a.turnFrom) * f * f * (3 - 2 * f)
@@ -1028,7 +1051,8 @@ export class Combat {
       }
       if (a.kind === 'dodge')
         this.world.move(h.pos, a.vec.clone().multiplyScalar(dt * 12 * (1 - a.time / a.length)))
-      if (a.strike && a.time >= a.begin && a.time <= a.end) {
+      if (a.kind === 'reed' || a.kind === 'vaultCut') stepLink(this, a, dt)
+      else if (a.strike && a.time >= a.begin && a.time <= a.end) {
         const cuts =
           a.kind === 'finisher'
             ? 1
@@ -1083,7 +1107,8 @@ export class Combat {
     }
     if (a?.i === 3 && a.tier >= 2 && a.heavy)
       h.body.position.y += 0.84 * Math.sin(Math.PI * clamp(a.time / a.length, 0, 1))
-    for (const weapon of h.weapons) weapon.visible = !this.climbing
+    for (const weapon of h.weapons)
+      weapon.visible = !this.climbing && !(a?.kind === 'work' && this.game.passages.active !== 3)
     h.update(dt, this.game.cam)
     this.stream()
     if (this.lock && (this.lock.dead || dist(h.pos, this.lock.pos) > 23)) this.lock = null

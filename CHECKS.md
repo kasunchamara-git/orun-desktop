@@ -2,6 +2,13 @@
 
 This build was exercised on Linux in Chromium with WebGL2 software rendering. The browser test harness inspected actual WebGL output, console messages and network responses. Hardware frame rate, controller support, mobile devices and external hosting were outside the test scope. Play with mouse and keyboard.
 
+## Hands of Orun 0.9
+
+- The core build verified 153 local dependencies. The public tree measured 128.4 MiB. A local HTTP check retrieved the title screen and updated entry module on port 5173.
+- The road simulation reached all ten seals. It also checked the five story sites and their 14 points against terrain and static collision, then tested the dynamic gate at closed, intermediate and open angles.
+- The browser suite includes 198 gameplay assertions. It checks interactions, interrupting a pickup, the returning escort, one-time rewards, shrine rest, gathering in reverse order, cable timeout and release, a free bridge grapple, wrong and correct bell sequences, two separate palace outcomes, older saves, journal tracking, trial isolation, deliberate counter timing, target switching, left steering, a vault, diving contact and a running leap.
+- The browser harness positions the player at test locations and advances deterministic game time. The screenshots in the guide are WebGL2 captures. The test exercises local texture, motion and audio pack replacement and disposal. The optional 100-file HD paving bank is unchanged and was not regenerated in this pass.
+
 ## Highroads 0.8
 
 - A clean source checkout passed the core build, road simulation and 144 gameplay assertions in Chromium. The public folder measured 128.3 MiB before the HD install.

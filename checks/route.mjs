@@ -131,3 +131,37 @@ for (const rec of j.enemies.slice(0, 10)) {
   assert.notEqual(first, phrase(e))
 }
 console.log('Streaming selection, late disposal and ten phase changes passed.')
+
+const { Passages } = await import('../public/game/passages.js')
+const { doors } = await import('../public/game/mechanisms.js')
+const stories = new Passages({ pr, j })
+assert.equal(stories.list().length, 5)
+for (const [i, site] of stories.sites.entries()) {
+  w.stream(site[0])
+  for (const spot of site) {
+    assert(pr.safe(spot.x, spot.z))
+    assert(!w.hit(spot.x, spot.z), 'Reachable objective ' + spot.x + ',' + spot.z)
+    assert(dist(pr.path(start, spot).at(-1), spot) < 0.01)
+  }
+  assert.equal(biome(site[0].z).id, ['loom', 'kiln', 'river', 'drum', 'cinder'][i])
+}
+const locked = stories.sites[0][1]
+const gate = doors(new T.Group(), locked, w.m)
+w.stream(locked)
+w.passages = { door: gate }
+const player = pr.point(0, 4635),
+  walk = new T.Vector3(0, 0, -8)
+gate.set(0)
+w.move(player, walk, true)
+assert(player.z > 4631)
+gate.set(0.55)
+assert(!gate.blocks(0, 4631, 0.34))
+gate.set(1)
+assert(gate.blocks(-4.1, 4629, 0.34))
+w.move(player, walk)
+assert(player.z < 4627)
+const old = j.data.passages
+j.newGame(1)
+assert.notEqual(j.data.passages, old)
+assert(stories.list().every((q) => !q.done))
+console.log('Five story sites, 14 objectives and the two moving gate leaves passed.')

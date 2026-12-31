@@ -29,7 +29,7 @@ const jar = new T.LatheGeometry(
   ].map((p) => new T.Vector2(...p)),
   12,
 )
-const hull = surface(12, 6, (u, v) => [
+export const hull = surface(12, 6, (u, v) => [
   (u - 0.5) * 1.7 * Math.pow(Math.sin(pi * v), 0.54),
   1.3 * (u - 0.5) ** 2 + 2 * (v - 0.5) ** 2,
   (v - 0.5) * 7,
@@ -65,8 +65,7 @@ export function district(w, t, p, yaw, n) {
       0.52,
       4.9 - i * 0.6,
     )
-  for (let i = 0; i < 4; i++)
-    put(jar, i % 2 ? m.red : m.brass, -1.66 + i * 0.56, 0.19, 1.42, 0.82 + i * 0.07)
+  for (let i = 0; i < 4; i++) put(jar, i % 2 ? m.red : m.brass, -1.66 + i * 0.56, 0.19, 1.42, 0.82 + i * 0.07)
   if (zone === 'loom') {
     canopy(3.48, 5.8)
     for (let i = 0; i < 7; i++)
@@ -106,17 +105,7 @@ export function district(w, t, p, yaw, n) {
           0.3,
         )
       for (let i = 0; i < 10; i++)
-        put(
-          cane,
-          m.green,
-          s * (2.5 + Math.sin(i)),
-          0,
-          i * 0.23,
-          0.33,
-          0.12 + 0.07 * Math.sin(i),
-          0.33,
-          0.27,
-        )
+        put(cane, m.green, s * (2.5 + Math.sin(i)), 0, i * 0.23, 0.33, 0.12 + 0.07 * Math.sin(i), 0.33, 0.27)
     }
     canopy(3.8, 5)
   } else if (zone === 'drum') {
@@ -158,23 +147,25 @@ export function wharf(w, t, x) {
   const b = t.b,
     m = w.m
   for (const s of [-1, 1]) {
-    const u = x + s * 8
-    b.item(hull, m.timber, u, 0.08, 2, 1.6, 1.4, 1.54)
-    b.item(pole, m.dark, u, 2, 2, 0.12, 4, 0.12)
-    b.item(pennant, m.silk, u, 2.78, 2, 1.7, 2.21, 1)
-    for (let i = 0; i < 15; i++)
-      b.item(
-        hoop,
-        m.brass,
-        x + s * (3.7 + i * 0.3),
-        3.7 - i * 0.19 - 0.7 * Math.sin(i * 0.21),
-        2,
-        0.5,
-        0.31,
-        0.41,
-        0,
-        i % 2,
-      )
+    if (x !== -88 || !w.passages) {
+      const u = x + s * 8
+      b.item(hull, m.timber, u, 0.08, 2, 1.6, 1.4, 1.54)
+      b.item(pole, m.dark, u, 2, 2, 0.12, 4, 0.12)
+      b.item(pennant, m.silk, u, 2.78, 2, 1.7, 2.21, 1)
+      for (let i = 0; i < 15; i++)
+        b.item(
+          hoop,
+          m.brass,
+          x + s * (3.7 + i * 0.3),
+          3.7 - i * 0.19 - 0.7 * Math.sin(i * 0.21),
+          2,
+          0.5,
+          0.31,
+          0.41,
+          0,
+          i % 2,
+        )
+    }
     for (let z = -15; z <= 15; z += 6) {
       b.item(pole, m.red, x + 3.6 * s, w.height(x, z) + 1.83, z, 0.19, 3.8, 0.19)
       b.item(roof, m.roof, x, w.height(x, z) + 3.62, z, 10, 1.4, 8, (s * pi) / 2)

@@ -140,6 +140,10 @@ export class UI {
       case 'warp':
         g.warp(+n)
         break
+      case 'help':
+        g.passages.pin(+n)
+        g.resume()
+        break
       case 'mark': {
         const q = j.quests[+n]
         j.mark(q.clue && !j.data.traced.includes(q.id) ? q.clue : q.pos, q.name)
@@ -190,7 +194,7 @@ export class UI {
     let html = ''
     switch (mode) {
       case 'Home':
-        html = `<div class="logo"><span class="seal">雨</span><div class="brand">ORUN　 /　 THE TEN SEALS　 ·　 0.8</div></div>
+        html = `<div class="logo"><span class="seal">雨</span><div class="brand">ORUN　 /　 THE TEN SEALS　 ·　 0.9</div></div>
       <h1>The Debt<br><i>of Rain</i></h1><p>Every storm costs a memory.</p><div class="actions">
       ${d.active ? btn(d.ending ? 'Roam the province' : 'Continue　 /　' + num(Math.min(10, d.chapter + 1)) + ' <span>◆</span>', 'continue', 'primary wide') : ''}
       ${btn(d.active ? 'New journey' : 'Begin the journey <span>◆</span>', 'start', d.active ? 'wide' : 'primary wide')}
@@ -215,7 +219,7 @@ export class UI {
         html = this.card(
           'A storm for a memory',
           'ACT I　 /　 THE COPPER STEPS',
-          `<p>It has rained for the first time in seven years. This morning a potter forgot how to make a cup. The bells have taken another payment.</p><p>“I hid the stolen skills in my weaving, Kesara. Hold the steps until morning. Whatever you hear, do not pull me up.”</p><div class="sub">Ila　 /　 Your sister</div><p>Find Anji by the opening road. Hold Shift uphill to climb. Leap with O, strike in the air to dive and press P for a heel kick.</p>`,
+          `<p>It has rained for the first time in seven years. This morning a potter forgot how to make a cup. The bells have taken another payment.</p><p>“I hid the stolen skills in my weaving, Kesara. Hold the steps until morning. Whatever you hear, do not pull me up.”</p><div class="sub">Ila　 /　 Your sister</div><p>A voice calls from behind the gate. Find the key on the left and use ${keyName(g.input.keys.interact)} to help. Open the journal with ${keyName(g.input.keys.journal)} to find the other stories.</p>`,
           btn('Take the road', 'continue', 'primary'),
         )
         break
@@ -267,9 +271,18 @@ export class UI {
         html = this.card(
           d.ending === 'sword' ? 'The first lesson' : 'A crooked thread',
           'DAWN　 /　 ' + d.ends.length + ' OF 2 ENDINGS',
-          d.ending === 'sword'
+          (d.ending === 'sword'
             ? '<p>A potter remembers his hands. You cannot remember how to hold a sword. Ila moves your fingers onto the hilt and taps out the first lesson.</p>'
-            : '<p>The valley grows green. Ila forgets weaving. In the old sword school, where every craft is taught twice, she holds her first crooked length of cloth.</p>',
+            : '<p>The valley grows green. Ila forgets weaving. In the old sword school, where every craft is taught twice, she holds her first crooked length of cloth.</p>') +
+            (d.passages.loom === 4
+              ? '<p>Sen counts the strokes of a shuttle. Tavi taps the same rhythm against your wrist.</p>'
+              : '') +
+            (d.passages.boats ? '<p>Two boats bring the first grain of the season upriver.</p>' : '') +
+            (d.passages.sluice === 'ward'
+              ? '<p>In the ward, a child drinks straight from a running tap.</p>'
+              : d.passages.sluice === 'relief'
+                ? '<p>The old spillway holds. No-one has to leave the lower streets.</p>'
+                : ''),
           resume + btn('Main menu', 'home'),
         )
         break
@@ -384,10 +397,19 @@ export class UI {
       )
     }
     if (mode === 'Map')
-      return `<div class="mapgrid"><canvas id="atlas" width="940" height="940"></canvas><div><div class="sub">10 × 10 km　 /　 North up</div><h3 id="site">${g.area}</h3><p id="history">Hover over a landmark for its name. Click to pin a destination. Select a lit shrine to travel.</p><p>Gold rings　Memories<br>Red dots　Patrols<br>Jade diamonds　Shrines<br>White arrow　Kesara<br>Amber peaks　Summits ${d.summits.length}/100</p><div id="routeHint" class="sub">${j.pin ? 'Pinned　' + j.pinTitle : 'Target　' + j.objective}</div>${btn('Clear pin', 'clear')}<div id="warp"></div><p>Use ${keyName(g.input.keys.wind)} to follow roads outside combat. Cross wild ground by hand.</p></div></div>`
+      return `<div class="mapgrid"><canvas id="atlas" width="940" height="940"></canvas><div><div class="sub">10 × 10 km　 /　 North up</div><h3 id="site">${g.area}</h3><p id="history">Hover over a landmark for its name. Click to pin a destination. Select a lit shrine to travel.</p><p>Pale rings　Hands of Orun<br>Gold rings　Memories<br>Red dots　Patrols<br>Jade diamonds　Shrines<br>White arrow　Kesara<br>Amber peaks　Summits ${d.summits.length}/100</p><div id="routeHint" class="sub">${j.pin ? 'Pinned　' + j.pinTitle : 'Target　' + j.objective}</div>${btn('Clear pin', 'clear')}<div id="warp"></div><p>Use ${keyName(g.input.keys.wind)} to follow roads outside combat. Cross wild ground by hand.</p></div></div>`
     const count = d.kills.filter((i) => i >= 10).length
     return `<div class="sub">SEALS ${d.chapter}/10　 ·　 PATROLS ${count}/50　 ·　 SHRINES ${d.shrines.length}/30　 ·　 PLACES ${d.visited.length}/100</div>
   <h3>${g.trial ? 'Endless trial' : j.objective}</h3><p>${j.seal < 10 ? j.pr.legend.lore[j.seal] : 'The canals run again. Search for the last memories.'}</p>
+  <div class="sub">Hands of Orun　 /　 ${g.passages.list().filter((q) => q.done).length} of 5</div>
+  <div class="grid">${g.passages
+    .list()
+    .map(
+      (q) =>
+        `<div class="item story"><div class="note">${q.area}　·　${Math.round(dist(g.hero.pos, q.pos))} m</div><h3>${q.name}</h3><p>${q.story}</p><p class="benefit">${q.reward}</p><p>${q.label}</p>${q.done ? 'Complete' : btn('Track story', 'help:' + q.i, '', g.trial)}</div>`,
+    )
+    .join('')}</div>
+  <div class="sub">Field school</div><p>After a perfect deflect or Ghost-Step, press Swift to circle and cut. Steer with the left and right movement keys. Hit with a heel kick, then press Leap for a vaulting cut. Strike again in the air to dive. Outside combat, sprint into a slide and leap to cross the street.</p>
   <div class="sub">Side missions　 /　 ${d.missions.length} of 20　 ·　 Treasures ${d.treasures.length}/30</div><div class="grid">
   ${j.quests
     .map((q, i) => ({ ...q, i }))
@@ -458,6 +480,7 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
         if (!d.kills.includes(e.id) && (!e.story || e.id === j.seal))
           dot(e.pos, e.story ? '#ffad53' : '#ff5632', e.story ? 16 : 4, e.story ? 'ring' : 'dot')
       })
+      for (const q of g.passages.list()) if (!q.done) dot(q.pos, '#e9ecff', 11, 'ring')
       if (j.pin) dot(j.pin, '#fff', 18, 'ring')
       dot(g.hero.pos, 'white', 9, 'arrow')
     }
@@ -520,6 +543,26 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
     $('needle').style.transform = 'rotate(' + -delta(angle(h.pos, j.goal) - g.yaw) + 'rad)'
     $('tracker').innerHTML =
       `<small>${g.trial ? 'TRIAL　' + g.trialCount : 'SEALS　' + num(d.chapter) + ' / 10'}</small>${g.trial ? 'Survive' : j.objective}<em>${kn('journal')}　Journal　　 ${kn('map')}　Map　　 ${kn('arsenal')}　Arsenal</em>`
+    const q = g.passages.local
+    const objective = $('passage')
+    objective.hidden = !q || q.done || c.engaged || g.trial
+    if (!objective.hidden) {
+      const lag = q.i === 0 && d.passages.loom === 3 && dist(h.pos, g.passages.resident.pos) > 11
+      const point = lag ? g.passages.resident.pos : q.pos
+      const distance = Math.round(dist(point, h.pos))
+      objective.innerHTML =
+        '<small>' + q.name + '　·　' + distance + ' m</small><b>' + (lag ? 'Return to Sen' : q.label) + '</b>'
+      const tag = $('waymark')
+      const v = point
+        .clone()
+        .add(V(0, q.i === 0 && d.passages.loom === 1 ? 2.56 : 2.14, 0))
+        .project(g.cam)
+      tag.hidden =
+        distance < 3 || distance > 53 || v.z > 1 || v.z < -1 || Math.abs(v.x) > 0.93 || Math.abs(v.y) > 0.68
+      tag.style.left = 50 * (1 + v.x) + '%'
+      tag.style.top = 50 * (1 - v.y) + '%'
+      tag.textContent = distance + ' m'
+    } else $('waymark').hidden = true
     $('foe').hidden = !f
     $('focus').hidden = !c.lock
     if (f) {
@@ -598,20 +641,32 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
         '   ·   ' +
         d.summits.length +
         '/100 peaks'
-    if (c.move?.kind === 'leap')
+    if (['leap', 'vaultCut'].includes(c.move?.kind))
       $('prompt').textContent = c.move.dive ? 'Diving cut' : kn('mouseSwift') + ' · Diving cut'
     $('fieldKit').innerHTML =
       `<span id="refill" style="--charge:${100 * (1 - c.switchCd / 4.5)}%"></span>${c.switchCd ? c.switchCd.toFixed(1) + 's' : 'SWAP READY'}　 ${'◆'.repeat(c.sparks) + '◇'.repeat(6 - c.sparks)}　${kn('cycleEdge')} Cycle<br>${d.medicines.map((v, i) => kn(i ? 'lotus' : 'dew') + ' ' + (v ? 'Lotus' : 'Dew') + ' ×' + c.meds[i]).join('　')}　${kn('eye')} Eye ${c.eyeCd ? Math.ceil(c.eyeCd) + 's' : '◆'}`
     const context =
       c.chain > 0
         ? 'CHAIN · ' + kn('mouseSpecial') + ' / ' + kn('special') + '  ' + c.chain.toFixed(1)
-        : c.glint > 0
-          ? 'BLADE FLASH · Swift / Break'
-          : c.execute
-            ? 'EXECUTE · ' + kn('mouseSpecial') + ' / ' + kn('special')
-            : c.crouch
-              ? 'STEALTH'
-              : ''
+        : c.move?.kind === 'work'
+          ? '◆  ' + Math.min(100, Math.round((100 * c.move.time) / c.move.length)) + '%'
+          : c.move?.kind === 'slide'
+            ? kn('leap') + ' · Long leap'
+            : c.reed > 0 && c.reedTarget && !c.reedTarget.dead && !c.move && !c.execute
+              ? kn('mouseSwift') + ' · Returning Reed'
+              : c.vault > 0 &&
+                  c.vaultTarget &&
+                  !c.vaultTarget.dead &&
+                  (!c.move || c.move.kind === 'kick') &&
+                  !c.execute
+                ? kn('leap') + ' · Vaulting cut'
+                : c.glint > 0
+                  ? 'BLADE FLASH · Swift / Break'
+                  : c.execute
+                    ? 'EXECUTE · ' + kn('mouseSpecial') + ' / ' + kn('special')
+                    : c.crouch && !g.near
+                      ? 'STEALTH'
+                      : ''
     $('prompt').classList.toggle('signal', !!context)
     if (context) $('prompt').textContent = context
     $('damage').style.opacity = h.flash * 0.54

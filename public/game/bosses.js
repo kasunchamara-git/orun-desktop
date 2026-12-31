@@ -78,7 +78,7 @@ export function signature(c, e) {
     if (e.phase) hazard(c, e, p, 'ring', 0.84, 6)
   }
   if (id === 9 && e.phase) {
-    hazard(c, e, p, 'geyser', 0.75, 2.4)
+    hazard(c, e, p, 'geyser', !c.game.trial && c.j.data.passages.sluice === 'relief' ? 1.23 : 0.75, 2.4)
     if (last) hazard(c, e, e.pos, 'ring', 1.22, 10)
   }
   return true
