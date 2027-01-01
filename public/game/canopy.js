@@ -24,14 +24,14 @@ function branchAtlas() {
   }
   for (let i = 0; i < 33; i++) {
     const a = r() * 6.283,
-      l = 60 + r() * 53
+      l = 45 + r() * 56
     stroke(128, 128, a, l, 1.9, 62)
     for (let k = 0; k < 48; k++) {
       const d = l * Math.sqrt(r()),
         x = 128 + Math.cos(a) * d,
         y = 128 + Math.sin(a) * d
       const yaw = a + (r() - 0.5) * 3.3
-      stroke(x, y, yaw, 11 + r() * 21, 2 + r() * 5, 90 + r() * 105 + d * 0.51)
+      stroke(x, y, yaw, 5 + r() * 13, 1.1 + r() * 2.4, 90 + r() * 105 + d * 0.51)
     }
   }
   const tex = new T.DataTexture(pixels, side, side)
@@ -46,10 +46,10 @@ export function plantMaterials() {
   const leaf = (color) => new T.MeshLambertMaterial({ map, color, alphaTest: 0.41, side: T.DoubleSide })
   const herb = (color) => new T.MeshLambertMaterial({ color, side: T.DoubleSide })
   return {
-    canopy: leaf(0x50853e),
-    maple: leaf(0xd74416),
-    pine: leaf(0x306456),
-    rice: herb(0x758c43),
+    canopy: leaf(0x495c38),
+    maple: leaf(0x96311c),
+    pine: leaf(0x283e36),
+    rice: herb(0x827b46),
     straw: herb(0xcda145),
   }
 }

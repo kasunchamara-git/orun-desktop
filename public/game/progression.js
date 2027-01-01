@@ -1,3 +1,4 @@
+import { stories, fieldFoes, elapse } from './covenants.js'
 import { casting } from './cast.js'
 import { read, store, at, dist, angle, nearest } from './core.js'
 export const resources = ['Blackstone Shards', 'Sha-Chi Amber', 'Ancient Seals', 'Remnant Dust']
@@ -8,6 +9,14 @@ export const prices = [
 ]
 export const blank = () => ({
   chapter: 0,
+  approach: false,
+  school: -1,
+  forged: [],
+  variants: [],
+  witnesses: [],
+  spent: 0,
+  passes: 3,
+  cleared: [],
   passages: { loom: 0, kiln: 0, boats: false, song: false, sluice: '' },
   open: [],
   valves: [],
@@ -46,6 +55,8 @@ export class Journey {
     this.data = { ...blank(), ...read('journey', {}) }
     this.data.bag[3] ??= 0
     this.quests = []
+    this.stories = stories(pr)
+    this.wardens = fieldFoes.map((f) => ({ ...f, pos: pr.point(f.x, f.z) }))
     this.broken = new Set()
     this.posts = []
     const d = pr.data
@@ -216,6 +227,7 @@ export class Journey {
   loot(q) {
     if (this.data.treasures.includes(q.id)) return
     this.data.treasures.push(q.id)
+    if (q.gate != null) this.data.passes++
     const reward = q.id % 3 === 2 ? [2, 1, 0] : [3, 2, 1]
     this.earn(q.id % 6)
     this.award([...reward, 2])
@@ -225,12 +237,19 @@ export class Journey {
     if (rec.side !== undefined) {
       if (!this.data.missions.includes(rec.side)) {
         this.data.missions.push(rec.side)
+        elapse(this.data, 1)
         this.earn((rec.side + 1) % 6)
         this.award([3, 2, 1, 4])
       }
     } else if (!this.data.kills.includes(rec.id)) {
       this.data.kills.push(rec.id)
-      if (rec.story) this.data.chapter++
+      if (rec.story) {
+        this.data.chapter++
+        elapse(this.data, 4)
+      } else if (rec.district != null && !this.data.forged.includes(rec.weapon)) {
+        this.data.forged.push(rec.weapon)
+        this.data.variants.push(rec.weapon)
+      }
       this.award(rec.story ? [2, 1, 1, 5] : [1, 1, 0, 2])
     }
   }

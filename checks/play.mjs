@@ -7,6 +7,7 @@ export async function test(page) {
   return await page.evaluate(async () => {
     const g = await (await import('./game/main.js')).ready
     const { issues } = await import('./game/assets.js')
+    const { readWitness, ferryStops } = await import('./game/covenants.js')
     cancelAnimationFrame(g.raf)
     const { j, combat: c, hero: h, world: w, ui, fx } = g
     const passed = []
@@ -305,7 +306,9 @@ export async function test(page) {
     g.resetAt(j.shrines[14])
     tick(0.04)
     assert(j.data.shrines.includes(14) && j.data.checkpoint === 14, 'shrine save')
+    const passesBeforeWarp = j.data.passes
     g.warp(0)
+    assert(j.data.passes === passesBeforeWarp - 1, 'crossing pass spent')
     assert(h.pos.distanceTo(j.shrines[0]) < 0.001 && j.data.checkpoint === 0, 'shrine travel')
     g.resetAt(j.shrines[0])
     const item = w.breakables.find((x) => x.pos.distanceTo(h.pos) < 12)
@@ -772,6 +775,85 @@ export async function test(page) {
     assert(j.data.depths.length === 9, 'all nine chambers discovered')
     j.newGame(1)
     assert(!j.data.valves.length && !j.data.depths.length, 'new journey clears the works')
+    g.resetAt(j.shrines[0])
+    tick(0.08)
+    // Follow the same prologue path that a player chooses with the menu.
+    ui.activate('start')
+    ui.activate('level:1')
+    g.begin()
+    assert(h.pos.z > 4715 && j.data.approach, 'Heron Cut start')
+    g.open('Map')
+    ui.activate('region:7')
+    assert(
+      document.querySelector('.regioninfo').textContent.includes('Uncharted'),
+      'fog hides the northern register',
+    )
+    ui.activate('region:0')
+    assert(document.querySelector('.regioninfo').textContent.includes('Bells'), 'first register')
+    ui.activate('witness:0')
+    g.guide()
+    tick(6.8)
+    assert(g.near?.kind === 'witness', 'guide behind the waterfall')
+    g.interact()
+    assert(j.data.witnesses.includes(0) && j.data.spent === 2 && j.data.passes === 5, 'manifest and passes')
+    tick(0.8)
+    g.open('Journal')
+    assert(document.querySelector('.inklog').textContent.includes('Wet imprint'), 'manifest in journal')
+    g.open('Arsenal')
+    c.meds = [1, 2]
+    ui.activate('school:3')
+    assert(
+      j.data.weapon === 3 && h.equipped === 3 && j.data.edges.join() === '2,0' && c.meds[0] === 2,
+      'paired school prepares both tools and preserves charges',
+    )
+    ui.activate('school:-1')
+    g.resume()
+    g.resetAt(j.stories[3].pos)
+    readWitness(g, j.stories[3])
+    assert(!j.data.witnesses.includes(3), 'cannot cast the key without the ledger')
+    for (const story of j.stories.slice(1)) {
+      g.resetAt(story.pos)
+      tick(0.09)
+      const keeper = j.wardens.find((e) => e.district === story.id)
+      if (keeper) {
+        assert(
+          c.enemies.some((e) => e.rec === keeper),
+          'keeper spawned ' + story.name,
+        )
+        readWitness(g, story)
+        assert(!j.data.witnesses.includes(story.id), 'keeper blocks ' + story.name)
+      }
+      for (const enemy of c.enemies.filter((e) => !e.rec.story)) c.damage(enemy, 1e5, 1e4, 1)
+      tick(0.08)
+      assert(g.near?.kind === 'witness', 'witness prompt ' + story.name)
+      if (story.id === 6) assert(w.hit(-37.71, -2096), 'gaol starts locked')
+      g.interact()
+      assert(j.data.witnesses.includes(story.id), 'collected ' + story.name)
+      if (story.id === 6) {
+        for (let k = 0; k < 30; k++) w.light(h.pos, (g.time += 0.05))
+        assert(!w.hit(-37.71, -2096), 'counterweight lifts the bars')
+      }
+      if (keeper) assert(j.data.variants.includes(keeper.weapon), 'recovered ' + keeper.name)
+    }
+    assert(j.data.spent === 16 && j.data.forged.length === 4, 'eight marks and four weapons')
+    g.resetAt(j.stories[2].pos)
+    tick(0.12)
+    assert(!c.enemies.some((e) => e.rec.id === 60), 'keeper remains defeated')
+    g.resetAt(g.pr.point(...ferryStops[0]))
+    tick(0.09)
+    assert(g.near?.kind === 'ferry', 'free passage')
+    const fare = j.data.passes
+    g.interact()
+    assert(h.pos.z === -14 && j.data.passes === fare, 'crossing costs no pass')
+    g.open('Arsenal')
+    ui.activate('relic:0')
+    assert(!j.data.variants.includes(0) && j.data.forged.includes(0), 'switch back to original weapon')
+    g.open('Choice')
+    ui.activate('end:river')
+    assert(!j.data.ending && g.menu === 'Choice', 'locked ending')
+    ui.activate('end:dawn')
+    assert(j.data.ending === 'dawn' && g.menu === 'Dawn', 'eight witnesses ending')
+    g.resume()
     g.resetAt(j.shrines[0])
     tick(0.08)
     return passed

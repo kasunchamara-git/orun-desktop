@@ -77,8 +77,8 @@ export function stats(index, tier) {
   }
 }
 const cache = new Map()
-export function weaponMesh(index, tier) {
-  const key = index + '/' + tier
+export function weaponMesh(index, tier, heirloom = false) {
+  const key = index + '/' + tier + '/' + heirloom
   if (cache.has(key)) return cache.get(key).clone()
   const w = weapons[index],
     spear = index === 3,
@@ -128,6 +128,23 @@ export function weaponMesh(index, tier) {
   if (tier)
     for (let i = 0; i < tier; i++)
       glow(add(root, new T.OctahedronGeometry(0.022), bright, 0, 0.049, base + 0.08 + i * 0.067))
+  if (heirloom) {
+    steel.color.setHex([0x374f55, 0xafdfff, 0x7e4346, 0x77b498][index])
+    bright.color.setHex([0xdaa455, 0x8eeafa, 0xff6633, 0x8bf5bb][index]).multiplyScalar(1.6 + tier * 0.6)
+    for (const sign of [-1, 1]) {
+      const guard = add(root, new T.TorusGeometry(0.06, 0.011, 5, 22), gold, 0, sign * 0.089, base)
+      guard.rotation.y = Math.PI / 2
+      guard.scale.y = index === 2 ? 2 : 1.24
+    }
+    if (index === 2 || spear) {
+      const spur = surface(12, 2, (u, t) => [
+        0.018 * Math.sin(u * Math.PI),
+        -0.19 * Math.sin(t * Math.PI * 0.91) * u,
+        base + 0.3 * t,
+      ])
+      add(root, spur, steel)
+    }
+  }
   cache.set(key, root)
   return root.clone()
 }

@@ -14,13 +14,13 @@ void main(){
  gl_FragColor=vec4(color*(cut*3.+filaments*1.5+rays*.7),mask*(1.-age));
 }`
 const streakVertex = `attribute float speed;uniform float clock;uniform vec3 follow;uniform float pixel;
-varying float alpha;void main(){vec3 p=position;
-p.y=mod(p.y-clock*speed,16.)-4.;p.x-=.21*p.y;p.z+=.041*p.y;
+varying float alpha,snow;void main(){vec3 p=position;
+snow=1.-smoothstep(25.,83.,distance(follow.xz,vec2(194.,-4202.)));p.x+=snow*sin(clock+position.y);p.y=mod(p.y-clock*speed*(1.-.913*snow),16.)-4.;p.x-=.21*p.y;p.z+=.041*p.y;
 vec4 v=modelViewMatrix*vec4(follow+p,1.);gl_Position=projectionMatrix*v;
-gl_PointSize=clamp(pixel*speed/max(1.,-v.z),3.,63.);alpha=.32*smoothstep(1.,4.,-v.z);}`
-const streakFragment = `varying float alpha;void main(){
+gl_PointSize=clamp(pixel*speed/max(1.,-v.z),3.,63.)*(1.-.77*snow);alpha=.24*smoothstep(1.,4.,-v.z);}`
+const streakFragment = `varying float alpha,snow;void main(){
 vec2 uv=gl_PointCoord-.5; float a=(1.-smoothstep(.009,.049,abs(uv.x-.21*uv.y)))*(1.-smoothstep(.16,.5,abs(uv.y)));
-gl_FragColor=vec4(.63,.81,.94,a*alpha);}`
+gl_FragColor=vec4(.72,.81,.94,mix(a,2.3*(1.-smoothstep(.09,.48,length(uv))),snow)*alpha);}`
 class Ribbon {
   constructor(scene) {
     this.points = []

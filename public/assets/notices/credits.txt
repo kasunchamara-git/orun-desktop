@@ -31,3 +31,25 @@ Tide and storm ambience were produced with OpenAI Sound for earlier
 versions of the project. Combat and interface effects use Web Audio.
 
 Three.js r180 additional loaders, WorkerPool, ColorSpaces and libraries from the official npm distribution. Draco decoder (Google) and Basis Universal transcoder (Binomial) under Apache 2.0, see decoder-apache.txt. Meshopt decoder by Arseny Kapoulkine under MIT. See vendor sources for upstream notices.
+
+0.11 | Additional Poly Haven textures, CC0 1.0. https://polyhaven.com/license
+https://polyhaven.com/a/cobblestone_floor_05
+https://polyhaven.com/a/brown_mud_leaves_01
+https://polyhaven.com/a/wooden_gate
+https://polyhaven.com/a/medieval_wood
+https://polyhaven.com/a/mossy_stone_wall
+https://polyhaven.com/a/forest_ground_04
+Source JPEG files at 2K for base colour and OpenGL normals, 1K for AO and roughness.
+
+Poly Haven 1K glTF props, CC0 1.0. Selected nodes, simplified with meshoptimizer and repacked as local GLBs.
+https://polyhaven.com/a/rock_face_02
+https://polyhaven.com/a/root_cluster_01
+https://polyhaven.com/a/rock_moss_set_01
+https://polyhaven.com/a/grass_medium_01
+https://polyhaven.com/a/wooden_barrels_01
+https://polyhaven.com/a/wooden_bucket_01
+https://polyhaven.com/a/wooden_crate_01
+https://polyhaven.com/a/ceramic_pot
+https://polyhaven.com/a/bark_debris_01
+
+Also restored the Poly Haven 1K alpha maps for tree_small_02, island_tree_01, fern_02 and shrub_03.

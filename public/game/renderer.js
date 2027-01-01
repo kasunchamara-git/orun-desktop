@@ -18,9 +18,56 @@ const finalShader =
 uniform sampler2D glowTex;
 uniform bool bloom,vignette,aa;
 uniform float hit,pulse,clock,ink;
+uniform sampler2D depth;
+uniform vec2 lens;
+uniform vec3 up;
+uniform float quality;
+vec3 viewPosition(vec2 uv){
+ float z=.064*315./max(.064,315.-texture2D(depth,uv).r*314.936);
+ return vec3((uv*2.-1.)*lens*z,-z);
+}
+vec3 rainLight(vec3 col,vec2 uv){
+ vec3 p=viewPosition(uv);
+ vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+ if(p.z < -48. || quality<.5)return col;
+ // View-space horizon samples give contact shadows without a second geometry pass.
+ float ao=0.;
+ float spin=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*6.28;
+ vec2 axis=vec2(cos(spin),sin(spin));
+ for(int i=0;i<10;i++){
+  axis=mat2(-.737,.675,-.675,-.737)*axis;
+  float radius=.055+float(i)*.057;
+  vec3 v=viewPosition(uv+axis*radius/(-2.*p.z*lens))-p;
+  float l=length(v);
+  ao+=max(dot(n,v)-.009,0.)/(l+.016)*(1.-smoothstep(.15,1.15,l));
+ }
+ col*=1.-clamp(ao*.205,0.,.57)*(1.-smoothstep(19.,48.,-p.z));
+ // Short rays on upward-facing surfaces. Reject missed hits and sample edges.
+ float face=dot(n,up);
+ if(quality>1.5 && face>.91 && p.z>-24. && dot(up,p)<-.75){
+  vec3 ray=reflect(normalize(p),n);
+  float fres=pow(1.-max(0.,dot(n,-normalize(p))),3.);
+  float stride=.16;
+  for(int i=0;i<15;i++){
+    vec3 q=p+ray*stride+up*.045;
+    vec2 u=.5+q.xy/(-2.*q.z*lens);
+    if(q.z>=-.1||min(u.x,u.y)<=.001||max(u.x,u.y)>=.999)break;
+    float gap=viewPosition(u).z-q.z;
+    if(gap>0.&&gap<stride*.225+.17){
+      float fade=smoothstep(.0,.12,min(u.x,1.-u.x))*smoothstep(.0,.12,min(u.y,1.-u.y));
+      vec3 reflected=texture2D(tDiffuse,u).rgb;
+      col=mix(col,min(reflected,vec3(1.5)),fade*(.09+.31*fres)*smoothstep(.91,.996,face));
+      break;
+    }
+    stride=stride*1.18+.084;
+  }
+ }
+ return col;
+}
 void main(){
  vec2 uv=vUv;
  vec3 col=aa?ApplyFXAA(tDiffuse,resolution,uv).rgb:texture2D(tDiffuse,uv).rgb;
+ col=rainLight(col,uv);
  if(bloom)col+=.42*texture2D(glowTex,uv).rgb;
  if(hit>.001){
  vec2 d=(uv-.5)*hit*.024;
@@ -32,6 +79,9 @@ void main(){
  col=mix(col,zoom*.2,pulse*.58);
  }
  if(ink>0.)col=mix(col,vec3(dot(col,vec3(.3,.59,.11)))*vec3(.38,1.,1.15),.56*min(1.,ink*3.));
+ float luma=dot(col,vec3(.2126,.7152,.0722));
+ col=mix(vec3(luma),col,.82);
+ col*=mix(vec3(.85,.947,1.01),vec3(1.08,1.015,.94),smoothstep(.01,.45,luma));
  col*=.98+.04*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+clock)*43758.5);
  if(vignette)col*=1.-.52*smoothstep(.14,.75,length(uv-.5));
  gl_FragColor=vec4(col,1.);
@@ -61,20 +111,20 @@ export class Renderer {
     this.scene = new T.Scene()
     this.cam = new T.PerspectiveCamera(57, 1, 0.064, 315)
     const scene = this.scene
-    scene.background = new T.Color(0xb9d8db)
-    scene.fog = new T.FogExp2(0xb9d8db, 0.024)
+    scene.background = new T.Color(0x758585)
+    scene.fog = new T.FogExp2(0x758585, 0.024)
     scene.environment = sky
-    scene.environmentIntensity = 0.68
+    scene.environmentIntensity = 0.31
     this.sky = daylight(scene.fog.color)
     scene.add(this.sky)
-    const sun = (this.sun = new T.DirectionalLight(0xffe5be, 3.12))
+    const sun = (this.sun = new T.DirectionalLight(0xffeed7, 2.23))
     sun.shadow.bias = -0.00034
     sun.shadow.normalBias = 0.032
     sun.shadow.radius = 2
     Object.assign(sun.shadow.camera, { top: 21, bottom: -21, left: -21, right: 21, near: 1, far: 88 })
     sun.shadow.camera.updateProjectionMatrix()
-    scene.add(sun, sun.target, new T.HemisphereLight(0xc5e2ff, 0x988273, 1.36))
-    this.rim = new T.PointLight(0x8cd2ff, 8, 6, 1.8)
+    scene.add(sun, sun.target, new T.HemisphereLight(0xc5e2ff, 0x776e68, 0.58))
+    this.rim = new T.PointLight(0x9dd6fc, 3.9, 6, 1.8)
     scene.add(this.rim)
     const hdr = r.extensions.has('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType
     const rt = (depthBuffer = false) => new T.WebGLRenderTarget(1, 1, { type: hdr, depthBuffer })
@@ -98,6 +148,10 @@ export class Renderer {
     this.mix = shader(
       {
         tDiffuse: this.base.texture,
+        depth: this.base.depthTexture,
+        lens: new T.Vector2(),
+        up: V(),
+        quality: 1,
         glowTex: this.y.texture,
         hit: 0,
         pulse: 0,
@@ -132,6 +186,7 @@ export class Renderer {
     this.x.setSize(Math.ceil(w * 0.33), Math.ceil(h * 0.33))
     this.y.setSize(this.x.width, this.x.height)
     const un = this.mix.uniforms
+    un.quality.value = s.wet
     un.resolution.value.set(1 / w, 1 / h)
     for (const k of ['bloom', 'vignette', 'aa']) un[k].value = s[k]
     this.scene.fog.density = s.fog === 1 ? 0.0124 : 0.0103
@@ -145,7 +200,8 @@ export class Renderer {
   render(p, hit, pulse = 0, ink = 0) {
     if (!this.interior) {
       const area = biome(p.z)
-      this.scene.background.lerp(new T.Color(area.fog), 0.055)
+      this.scene.background.lerp(new T.Color(area.fog), this.lastArea === area.id ? 0.07 : 0.46)
+      this.lastArea = area.id
       this.scene.fog.color.copy(this.scene.background)
       this.scene.fog.density += (area.density * (this.cfg.fog ? 1 : 0.81) - this.scene.fog.density) * 0.055
     }
@@ -184,6 +240,9 @@ export class Renderer {
         r.render(this.screen, this.ortho)
       }
     }
+    const m = cam.projectionMatrix.elements
+    this.mix.uniforms.lens.value.set(1 / m[0], 1 / m[5])
+    this.mix.uniforms.up.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse)
     quad.material = this.mix
     this.mix.uniforms.hit.value = this.cfg.chroma ? hit : 0
     r.setRenderTarget(null)

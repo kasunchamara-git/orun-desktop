@@ -1,3 +1,5 @@
+import { districts } from './covenants.js'
+import { inPass, deck, brook, bed, planks, trunk, west } from './hollow.js'
 import { cut, dockHeight } from './estuary.js'
 import { ridges, relief } from './ridges.js'
 import { V, at, dist, clamp } from './core.js'
@@ -7,6 +9,9 @@ export class Province {
     this.legend = a.legend
     this.grid = new Uint8Array(a.orun)
     this.hills = ridges(this)
+    // Each witness court has a surveyed, level work floor. Feather the foundation
+    // into the slope and leave the public highway at its original elevation.
+    this.courts = districts.slice(1).map(({ site: [x, z], id }) => ({ x, z, id, y: this.sample(x, z) }))
     this.edges = []
     this.nodes = new Map()
     const node = (row) => {
@@ -14,7 +19,12 @@ export class Province {
       if (!this.nodes.has(id)) this.nodes.set(id, { p: at(row), links: [] })
       return this.nodes.get(id)
     }
-    for (const road of this.data.roads) {
+    for (const road of [
+      ...this.data.roads,
+      trunk,
+      west,
+      ...districts.slice(1).map((q) => [q.fork, q.site]),
+    ]) {
       let prev
       for (const pair of road) {
         let cur = node(pair)
@@ -44,7 +54,23 @@ export class Province {
   bridge(x) {
     return this.data.bridges.some((q) => Math.abs(x - q) < 3.8)
   }
+  ground(x, z) {
+    if (inPass(x, z)) return bed(x, z, this.sample(x, z))
+    return Math.abs(z) < 21 ? this.sample(x, z) : this.height(x, z)
+  }
   height(x, z) {
+    if (inPass(x, z)) return deck(x, z) ? planks(z) : this.ground(x, z)
+    for (const q of this.courts) {
+      const dx = x - q.x,
+        dz = z - q.z
+      if (Math.abs(dx) > 16 || Math.abs(dz) > 21) continue
+      const raw = this.sample(x, z) - cut(this, x, z)
+      const blend = clamp(Math.max((Math.abs(dx) - 7) / 9, (Math.abs(dz) - 11) / 10), 0, 1)
+      // The Reed Sea net racks sit on a shallow catch basin west of the bank.
+      const cove =
+        q.id === 4 ? 0.56 * clamp(Math.min((-dx - 2) / 1.7, (9 - Math.abs(dz)) / 2, (10 + dx) / 2), 0, 1) : 0
+      return q.y - cove + (raw - q.y) * blend * blend * (3 - 2 * blend)
+    }
     const dock = dockHeight(this, x, z)
     if (dock != null) return dock
     const ridge = this.ridgeAt(x, z)
@@ -59,6 +85,7 @@ export class Province {
   safe(x, z) {
     return (
       Math.max(Math.abs(x), Math.abs(z)) <= 5000 &&
+      (!brook(x, z) || deck(x, z)) &&
       (Math.abs(z) > 19.6 || this.bridge(x) || dockHeight(this, x, z) != null)
     )
   }

@@ -1,3 +1,5 @@
+import { nearbySet } from './covenants.js'
+import { inPass } from './hollow.js'
 import { foliage, pine } from './canopy.js'
 import * as T from 'three'
 import { rng, V } from './core.js'
@@ -46,6 +48,12 @@ function tree(w, t, x, z, h, r, zone) {
     y = w.height(x, z),
     b = t.b,
     needles = zone === 'drum' || zone === 'cinder' || r() < 0.17
+  if ((z > 4560 && z < 4655 && Math.abs(x) < 16) || (Math.sin(x * 3.2 + z * 3.8) > 0.74 && h > 7)) {
+    b.prop(needles ? 'pine' : 'tree', x, y - 0.15, z, h / (needles ? 3.6 : 4.36), z)
+    if (h > 6) t.solid.push({ x, z, r: 0.022 * h })
+    t.trees++
+    return
+  }
   const leaf =
     zone === 'kiln' || zone === 'cinder' || (zone === 'loom' && Math.sin(x * 0.039 + z * 0.02) > 0.69)
       ? m.maple
@@ -141,7 +149,9 @@ export function plotDistricts(w) {
   const add = (x, z, r, type, n, yaw = 0, floors = 1, force = false) => {
     if (
       !force &&
-      (Math.abs(z) < 21 + r ||
+      (inPass(x, z) ||
+        nearbySet(x, z, r) ||
+        Math.abs(z) < 21 + r ||
         pr.sample(x, z, 1) < r + 3.46 ||
         pr.ridgeAt(x, z) ||
         cut(pr, x, z) ||
@@ -245,9 +255,9 @@ function landing(w, t, p) {
   }
   put(beam, m.dark, 0, 3.12, -0.74, 2.64, 0.26, 0.33)
   put(hoop, m.brass, 0, 1.72, -0.73, 2.15, 2.15, 0.9)
-  put(hoop, m.jade, 0, 1.72, -0.7, 1.56, 1.56, 0.68, 0, 0, 0, true)
-  for (const s of [-1, 1]) put(beam, m.jade, s * 0.23, 1.52, -0.62, 0.74, 0.089, 0.076, 0, 0, s * 0.79, true)
-  t.lamps.push({ pos: V(x, y + 1.4, z), color: 0x2afad2 })
+  put(hoop, m.brass, 0, 1.72, -0.7, 1.56, 1.56, 0.68)
+  for (const s of [-1, 1]) put(beam, m.jade, s * 0.155, 1.52, -0.62, 0.5, 0.049, 0.076, 0, 0, s * 0.79, true)
+  t.lamps.push({ pos: V(x, y + 1.4, z), color: 0x479887 })
 }
 
 export function landscape(w, t, x0, z0, within) {
@@ -274,6 +284,8 @@ export function landscape(w, t, x0, z0, within) {
       z = z0 + 4 * (Math.floor(i / 20) + r()),
       d = pr.sample(x, z, 1)
     if (
+      inPass(x, z) ||
+      nearbySet(x, z) ||
       d < 5.7 ||
       Math.abs(z) < 20.5 ||
       (Math.abs(z) < 27 && pr.data.bridges.some((a) => Math.abs(a - x) < 27)) ||

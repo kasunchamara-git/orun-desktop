@@ -47,7 +47,7 @@ export function disposeMaps(t) {
   t.dispose()
   t.image?.close?.()
 }
-export async function decodeMap(bytes, color, ktx, cap = limit) {
+export async function decodeMap(bytes, color, ktx, cap = limit, flip = true) {
   if (ktx) {
     const tex = await new Promise((ok, bad) => basis.parse(bytes, ok, bad))
     while (Math.max(tex.image.width, tex.image.height) > cap && tex.mipmaps.length > 1) {
@@ -60,7 +60,7 @@ export async function decodeMap(bytes, color, ktx, cap = limit) {
     }
     return configure(tex, color)
   }
-  let bm = await createImageBitmap(bytes, { imageOrientation: 'flipY' })
+  let bm = await createImageBitmap(bytes, { imageOrientation: flip ? 'flipY' : 'none' })
   const ratio = cap / Math.max(bm.width, bm.height)
   if (ratio < 1) {
     const resized = await createImageBitmap(bm, {
@@ -195,6 +195,10 @@ export async function loadAssets(progress) {
     queue(async () => {
       const gltf = await optional(m.file, model)
       if (!gltf) return
+      const alpha = await optional(m.mask, async (path) =>
+        decodeMap(await get(path, 'blob'), false, false, limit, false),
+      )
+      if (alpha) alpha.flipY = false
       const group = gltf.scene
       group.updateMatrixWorld(true)
       const parts = []
@@ -202,14 +206,32 @@ export async function loadAssets(progress) {
         if (obj.isMesh) {
           const mat = obj.material
           if (mat.alphaTest) {
+            if (alpha) {
+              mat.alphaMap = alpha
+              mat.alphaTest = 0.39
+              mat.roughness = 1
+              mat.color.multiplyScalar(0.68)
+            }
             mat.side = T.DoubleSide
             mat.transparent = false
           }
+          const range = {
+            crag: 82,
+            roots: 30,
+            mossRock: 49,
+            tussock: 24,
+            oakCask: 22,
+            teaChest: 22,
+            pail: 19,
+            splinters: 15,
+            sherd: 20,
+          }[key]
+          if (range) obj.geometry.userData.range = range
           parts.push({ geo: obj.geometry, mat, transform: obj.matrixWorld.clone() })
         }
       })
       assets.props[key] = { parts, scale: m.scale || 1, surface: m.surface }
-    }, !['fern', 'idol'].includes(key))
+    }, !['fern', 'idol', 'cliff', 'crag', 'pine', 'tree', 'mossRock', 'roots', 'tussock'].includes(key))
   for (const key of new Set([
     ...Object.keys(manifest.surfaces),
     'stone',
@@ -331,7 +353,7 @@ export function surfaces(a) {
       const m = part.mat
       if (!part.geo.attributes.uv) continue
       for (const [i, k] of ['map', 'normalMap', 'roughnessMap', 'aoMap'].entries()) {
-        if (prop.surface || !m[k]) m[k] = maps[i]
+        if (prop.surface || (!m.map && !m[k])) m[k] = maps[i]
       }
       m.needsUpdate = true
     }
@@ -360,11 +382,14 @@ export function surfaces(a) {
     }
     if (key === 'mud') {
       m.metalness = 0
-      m.roughnessMap = null
+
       m.roughness = 0.92
     }
-    if (['paving', 'stone', 'wood'].includes(key)) {
+    if (['paving', 'stone', 'wood', 'gate', 'earth', 'mud'].includes(key)) {
+      m.customProgramCacheKey = () => 'wet-' + key
+      if (key === 'paving') m.normalScale.setScalar(1.02)
       m.onBeforeCompile = (s) => {
+        s.uniforms.silt = { value: a.maps.earth?.[0] || a.maps.mud[0] }
         s.uniforms.wet = wet
         s.uniforms.clock = rainTime
         s.uniforms.rainForce = rainForce
@@ -381,16 +406,35 @@ export function surfaces(a) {
      #include <project_vertex>`,
           )
         s.fragmentShader =
-          'uniform float wet,clock,rainForce; varying vec3 groundP;\n' +
+          'uniform sampler2D silt; uniform float wet,clock,rainForce; varying vec3 groundP;\n' +
           s.fragmentShader
             .replace(
               '#include <roughnessmap_fragment>',
               `
       #include <roughnessmap_fragment>
       vec2 q=groundP.xz;
-      float pool=smoothstep(.37,.61,texture2D(roughnessMap,q*.09).g*.64+.15*sin(q.x*.9+sin(q.y*1.45))+.24)*abs(normalize(cross(dFdx(groundP),dFdy(groundP))).y);
-      diffuseColor.rgb*=1.-.35*pool;
-      roughnessFactor=mix(clamp(roughnessFactor/wet,.285,.83),clamp(.17/wet,.10,.25),pool);`,
+      vec3 faceN=normalize(cross(dFdx(groundP),dFdy(groundP)));
+      float horizontal=smoothstep(.69,.98,abs(faceN.y));
+      vec2 plane=vec2(mix(groundP.x,groundP.z,abs(faceN.x)),groundP.y);
+      vec3 stain=texture2D(silt,mix(plane*.34,q*.21,horizontal)).rgb;
+      float variation=texture2D(silt,q*.048+groundP.y*.057).r;
+      float p=variation*.56+stain.g*.47;
+      diffuseColor.rgb*=mix(.58,1.13,smoothstep(.025,.225,p));
+      ${
+        key === 'paving'
+          ? `
+      float debris=clamp(smoothstep(.14,.28,p)+.16*(1.-smoothstep(.05,.21,p)),0.,.96);
+      diffuseColor.rgb=mix(diffuseColor.rgb,stain*.56,debris);
+      `
+          : ''
+      }
+      float mask=.35+.21*sin(q.x*.86+sin(q.y*1.51))+.16*sin(q.y*1.12-.4*q.x)+.2*texture2D(roughnessMap,q*.09).g-variation*.67;
+      float pool=smoothstep(.4,.55,mask)*horizontal;
+      float frost=(1.-smoothstep(25.,83.,distance(groundP.xz,vec2(194.,-4202.))))*smoothstep(.42,.86,faceN.y)*smoothstep(.05,.2,p+.075);
+      pool*=1.-frost;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.69,.76)*(.53+p*1.72),frost);
+      diffuseColor.rgb*=1.-.56*pool;
+      roughnessFactor=mix(clamp(roughnessFactor/wet,.275,.9),clamp(.15/wet,.10,.25),pool);`,
             )
             .replace(
               '#include <normal_fragment_maps>',

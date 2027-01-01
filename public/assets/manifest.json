@@ -3,19 +3,28 @@
   "sky": "surfaces/qwantani_dusk_2_puresky.hdr",
   "surfaces": {
     "paving": {
-      "albedo": "surfaces/mossy_cobblestone_Diffuse.jpg",
-      "normal": "surfaces/mossy_cobblestone_nor_gl.jpg"
+      "albedo": "surfaces/cobblestone_floor_05_Diffuse.jpg",
+      "normal": "surfaces/cobblestone_floor_05_nor_gl.jpg",
+      "roughness": "surfaces/cobblestone_floor_05_Rough.jpg",
+      "ao": "surfaces/cobblestone_floor_05_AO.jpg"
     },
     "stone": {
       "albedo": "surfaces/mossy_stone_wall_Diffuse.jpg",
-      "normal": "surfaces/mossy_stone_wall_nor_gl.jpg"
+      "normal": "surfaces/mossy_stone_wall_nor_gl.jpg",
+      "roughness": "surfaces/mossy_stone_wall_Rough.jpg",
+      "ao": "surfaces/mossy_stone_wall_AO.jpg"
     },
     "mud": {
       "albedo": "surfaces/forest_ground_04_Diffuse.jpg",
-      "normal": "surfaces/forest_ground_04_nor_gl.jpg"
+      "normal": "surfaces/forest_ground_04_nor_gl.jpg",
+      "roughness": "surfaces/forest_ground_04_Rough.jpg",
+      "ao": "surfaces/forest_ground_04_AO.jpg"
     },
     "wood": {
-      "albedo": "surfaces/medieval_wood.jpg"
+      "albedo": "surfaces/medieval_wood.jpg",
+      "normal": "surfaces/medieval_wood_nor_gl.jpg",
+      "roughness": "surfaces/medieval_wood_Rough.jpg",
+      "ao": "surfaces/medieval_wood_AO.jpg"
     },
     "leather": {
       "albedo": "surfaces/brown_leather.jpg"
@@ -23,16 +32,30 @@
     "cliff": {
       "albedo": "surfaces/aerial_rocks_02_Diffuse.jpg",
       "normal": "surfaces/aerial_rocks_02_nor_gl.jpg"
+    },
+    "earth": {
+      "albedo": "surfaces/brown_mud_leaves_01_Diffuse.jpg",
+      "normal": "surfaces/brown_mud_leaves_01_nor_gl.jpg",
+      "roughness": "surfaces/brown_mud_leaves_01_Rough.jpg",
+      "ao": "surfaces/brown_mud_leaves_01_AO.jpg"
+    },
+    "gate": {
+      "albedo": "surfaces/wooden_gate_Diffuse.jpg",
+      "normal": "surfaces/wooden_gate_nor_gl.jpg",
+      "roughness": "surfaces/wooden_gate_Rough.jpg",
+      "ao": "surfaces/wooden_gate_AO.jpg"
     }
   },
   "props": {
     "tree": {
       "file": "models/tree_small_02/tree_small_02.gltf",
-      "scale": 1
+      "scale": 1,
+      "mask": "models/tree_small_02/textures/tree_small_02_mask.jpg"
     },
     "pine": {
       "file": "models/island_tree_01/island_tree_01.gltf",
-      "scale": 1
+      "scale": 1,
+      "mask": "models/island_tree_01/textures/island_tree_01_mask.jpg"
     },
     "cliff": {
       "file": "models/rock_face_01/rock_face_01.gltf",
@@ -40,11 +63,13 @@
     },
     "shrub": {
       "file": "models/shrub_03/shrub_03.gltf",
-      "scale": 1
+      "scale": 1,
+      "mask": "models/shrub_03/textures/shrub_03_mask.jpg"
     },
     "fern": {
       "file": "models/fern_02/fern_02.gltf",
-      "scale": 1
+      "scale": 1,
+      "mask": "models/fern_02/textures/fern_02_mask.jpg"
     },
     "boulder": {
       "file": "models/rock_07/rock_07.gltf",
@@ -61,11 +86,53 @@
     "log": {
       "file": "models/dead_tree_trunk/dead_tree_trunk.gltf",
       "scale": 1
+    },
+    "crag": {
+      "file": "models/rock_face_02.glb",
+      "scale": 1
+    },
+    "roots": {
+      "file": "models/root_cluster_01.glb",
+      "scale": 1
+    },
+    "mossRock": {
+      "file": "models/rock_moss_set_01.glb",
+      "scale": 1
+    },
+    "tussock": {
+      "file": "models/grass_medium_01.glb",
+      "scale": 1
+    },
+    "oakCask": {
+      "file": "models/wooden_barrels_01.glb",
+      "scale": 1
+    },
+    "pail": {
+      "file": "models/wooden_bucket_01.glb",
+      "scale": 1
+    },
+    "teaChest": {
+      "file": "models/wooden_crate_01.glb",
+      "scale": 1
+    },
+    "sherd": {
+      "file": "models/ceramic_pot.glb",
+      "scale": 1
+    },
+    "splinters": {
+      "file": "models/bark_debris_01.glb",
+      "scale": 1
     }
   },
   "characters": {
-    "Anji": { "file": "models/Nila.glb", "profile": "orun" },
-    "Varuk": { "file": "models/Vey.glb", "profile": "orun" },
+    "Anji": {
+      "file": "models/Nila.glb",
+      "profile": "orun"
+    },
+    "Varuk": {
+      "file": "models/Vey.glb",
+      "profile": "orun"
+    },
     "Kesara": {
       "file": "models/cast/Kesara.glb",
       "profile": "bound"

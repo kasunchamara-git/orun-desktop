@@ -1,3 +1,7 @@
+import { court } from './precincts.js'
+import { nearbySet } from './covenants.js'
+import { cutPass, settle, fallWater } from './ravine.js'
+import { inPass } from './hollow.js'
 import { plantMaterials } from './canopy.js'
 import { landscape, plotDistricts } from './landscape.js'
 import { current } from './estuary.js'
@@ -43,22 +47,25 @@ export class World {
       earthen: mat('stone', 0x995b38),
       slate: mat('stone', 0x4d5760),
       indigo: mat('leather', 0x1b5156),
-      paper: mat('leather', 0xf4b873, 0.02, 0.38),
+      paper: mat('leather', 0xffad52, 0.02, 0.21),
       shade: mat('leather', 0x557272),
-      lacquer: mat('leather', 0xe6391c, 0.08, 0.57),
+      lacquer: mat('leather', 0xeb2e0c, 0.08, 1.3),
       ...plantMaterials(),
       irrigation: mat('stone', 0x4b9894, 0.35, 0.16),
       algae: mat('stone', 0x31d8b4, 0.08, 0.37),
       ice: mat('stone', 0x55bddd, 0.11, 0.47),
-      soil: mat('mud', 0x55412b),
+      soil: mat('earth', 0xd1af8f),
+      gate: mat('gate', 0xba7460),
+      path: mat('earth', 0x9a9990),
       current: current(),
+      cascades: fallWater(),
       rock: mat('stone', 0x989e9a),
-      paving: mat('paving', 0x929fa6),
-      mud: mat('mud', 0x555f42),
+      paving: mat('paving', 0xb4b9bb),
+      mud: mat('mud', 0x999981),
       timber: mat('wood', 0x977057),
       dark: mat('wood', 0x56443e),
-      red: mat('wood', 0xbd3931),
-      fabric: mat('leather', 0xda2525),
+      red: mat('wood', 0x983d2e),
+      fabric: mat('leather', 0x951911),
       brass: mat('leather', 0xd89146, 0.69),
       roof: mat('stone', 0x354754, 0.39),
       green: mat('wood', 0x566e41),
@@ -66,8 +73,8 @@ export class World {
       wall: mat('cliff', 0x9eaaad),
       fire: lit(0xff812c, 3),
       core: lit(0xffda85, 4),
-      jade: lit(0x54fbeb, 2.4),
-      gold: lit(0xffab44, 2),
+      jade: lit(0x5dd5ba, 0.88),
+      gold: lit(0xff9d39, 1.37),
     }
     this.m.blue = lit(0x3ebaff, 3)
     this.m.silk = this.m.fabric.clone()
@@ -109,7 +116,13 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
         z = r * Math.cos(yaw),
         y = 25 + rand() * 58
       b.item(peak, this.m.wall, x, -33, z, 59, y + 35, 53, yaw, rand() * 0.06)
-      if (i % 4 === 0) this.pagoda(b, x, y - 7, z, 5, 11, true)
+      if (i % 9 === 0) {
+        // Seat the foundation inside the displaced crown of this particular peak.
+        const toe = x + 59 * 0.16 * 0.82
+        b.item(peak, this.m.wall, toe, -32, z, 35, y + 26, 32, 1.8)
+        b.item(peak, this.m.wall, toe, -42, z, 44, y + 39, 44, 2.4)
+        this.pagoda(b, toe, y - 17, z, 5, 10, true)
+      }
     }
     b.flush()
     this.backdrop.traverse((o) => (o.castShadow = false))
@@ -134,6 +147,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
     if (this.passages?.door?.blocks(x, z, pad)) return true
     if (!this.province.safe(x, z)) return true
     for (const c of this.solid) {
+      if (c.dead) continue
       if (c.rect) {
         const [width, depth, cos, sin] = c.rect,
           dx = x - c.x,
@@ -374,7 +388,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       const gem = glow(
         add(group, hoop, type === 'memory' ? m.blue : m.gold, 0, type === 'memory' ? 1.32 : 1.64, 0),
       )
-      gem.scale.setScalar(0.64)
+      gem.scale.setScalar(0.35)
       const heart = glow(add(group, orb, m.core, 0, gem.position.y, 0))
       heart.scale.set(0.083, 0.345, 0.083)
       t.items.push({ group, gem, type, id })
@@ -390,6 +404,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       b = new Batch(root, a),
       r = rng(2221 + tx * 13391 + tz * 7)
     const t = {
+      motion: [],
       buildings: [],
       root,
       b,
@@ -405,21 +420,27 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
     const clearance = (x, z, r) =>
       !pr.ridgeAt(x, z) && !this.seeds.some((s) => Math.hypot(s.x - x, s.z - z) < r)
     const within = (x, z) => x >= x0 && x < x0 + W && z >= z0 && z < z0 + W
-    const res = pr.hills.some((h) => Math.hypot(h.x - x0 - 40, h.z - z0 - 40) < 94) ? W : W / 2
+    const res = nearbySet(x0 + 40, z0 + 40, 40)
+      ? W
+      : (x0 === -80 || x0 === 0) && z0 === 4640
+        ? 80
+        : pr.hills.some((h) => Math.hypot(h.x - x0 - 40, h.z - z0 - 40) < 94)
+          ? W
+          : W / 2
     const floor = surface(
       res,
       res,
       (u, v) => {
         const x = x0 + W * u,
           z = z0 + W * v
-        return [x, Math.abs(z) < 21 ? pr.sample(x, z) : pr.height(x, z), z]
+        return [x, pr.ground(x, z), z]
       },
       W / 3.6,
       W / 3.6,
     )
     const uv = floor.attributes.uv
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + x0 / 3.6, uv.getY(i) + z0 / 3.6)
-    const indices = [[], [], []],
+    const indices = [[], [], [], []],
       orig = floor.index.array,
       pts = floor.attributes.position
     for (let i = 0; i < orig.length; i += 3) {
@@ -428,13 +449,24 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
         c = orig[i + 2],
         x = (pts.getX(a) + pts.getX(b) + pts.getX(c)) / 3,
         z = (pts.getZ(a) + pts.getZ(b) + pts.getZ(c)) / 3
-      indices[pr.ridgeAt(x, z) ? 2 : pr.sample(x, z, 1) < 5.9 ? 0 : 1].push(a, b, c)
+      const courtFloor = nearbySet(x, z)
+      indices[
+        inPass(x, z) ||
+        (courtFloor && Math.abs(z - courtFloor.site[1]) < 2.39 && Math.abs(x - courtFloor.site[0]) < 13)
+          ? 3
+          : pr.ridgeAt(x, z)
+            ? 2
+            : pr.sample(x, z, 1) < 5.9
+              ? 0
+              : 1
+      ].push(a, b, c)
     }
     floor.setIndex(indices.flat())
     floor.addGroup(0, indices[0].length, 0)
     floor.addGroup(indices[0].length, indices[1].length, 1)
     floor.addGroup(indices[0].length + indices[1].length, indices[2].length, 2)
-    const ground = add(root, floor, [m.paving, m.mud, m.wall])
+    floor.addGroup(indices[0].length + indices[1].length + indices[2].length, indices[3].length, 3)
+    const ground = add(root, floor, [m.paving, m.mud, m.wall, m.path])
     t.pavement = ground
     ground.receiveShadow = true
     t.ground.push(floor)
@@ -450,6 +482,11 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
     }
     for (const h of pr.hills) if (within(h.x, h.z)) summit(this, t, h)
     landscape(this, t, x0, z0, within)
+    court(this, t, within)
+    if (Math.abs(x0 + 40) <= 40 && Math.abs(z0 + 40 - 4690) < 104) {
+      cutPass(this, t, within)
+      settle(this, t, within)
+    }
     for (const x of pr.data.bridges)
       if (within(x, 0)) {
         wharf(this, t, x)
@@ -468,14 +505,14 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       const x = x0 + r() * W,
         z = z0 + r() * W,
         d = pr.sample(x, z, 1)
-      if (d > 4.9 && d < 12 && Math.abs(z) > 19) verge(this, t, x, z, r)
+      if (!inPass(x, z) && !nearbySet(x, z) && d > 4.9 && d < 12 && Math.abs(z) > 19) verge(this, t, x, z, r)
     }
     // Leaf litter follows road margins. The same two-sided leaf mesh is shared by every tile.
     for (let i = 0; i < 310; i++) {
       const x = x0 + r() * W,
         z = z0 + r() * W,
         d = pr.sample(x, z, 1)
-      if (d < 1.75 || d > 7.6 || Math.abs(z) < 24) continue
+      if (inPass(x, z) || nearbySet(x, z) || d < 1.75 || d > 7.6 || Math.abs(z) < 24) continue
       for (let k = 0; k < 4; k++) {
         const px = x + r() - 0.5,
           pz = z + r() - 0.5
@@ -512,6 +549,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
         b.prop(e.prop, e.x, pr.height(e.x, e.z) + (e.lift || 0), e.z, e.scale || 1, e.yaw || 0)
         if (e.radius) t.solid.push({ x: e.x, z: e.z, r: e.radius })
       }
+    b.local = true
     b.flush()
     this.scene.add(root)
     return t
@@ -577,7 +615,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       b = t.b
     for (const spot of this.state.posts) {
       const { pos: p, n, heading, main } = spot
-      if (!within(p.x, p.z) || Math.abs(p.z) < 29) continue
+      if (!within(p.x, p.z) || nearbySet(p.x, p.z) || Math.abs(p.z) < 29) continue
       const side = n % 2 ? -1 : 1,
         point = (dx, dz) =>
           pr.point(
@@ -682,7 +720,9 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
   }
   cull(camera) {
     const p = camera.position
-    if (this.eye && p.distanceToSquared(this.eye) < 1.4) return
+    const front = camera.getWorldDirection(V())
+    if (this.eye && p.distanceToSquared(this.eye) < 1.4 && front.dot(this.front) > 0.997) return
+    this.front = front
     this.eye = p.clone()
     for (const t of this.tiles.values()) {
       for (const obj of t.root.children) {
@@ -691,7 +731,12 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
         let count = 0
         for (const mat of batch) {
           const m = mat.elements
-          if ((m[12] - p.x) ** 2 + (m[14] - p.z) ** 2 < range * range) obj.setMatrixAt(count++, mat)
+          const dx = m[12] - p.x,
+            dz = m[14] - p.z
+          if (dx * dx + dz * dz >= range * range) continue
+          // Keep nearby shadow casters and large wall sections behind the camera.
+          if (dx * front.x + dz * front.z < -25) continue
+          obj.setMatrixAt(count++, mat)
         }
         obj.visible = !!count
         obj.count = count
@@ -720,11 +765,14 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       light.position.copy(l.pos)
       light.color.set(l.color)
       light.intensity +=
-        (Math.max(0, 1 - dist(pos, l.pos) / 27) * (19 + 1.8 * Math.sin(time * 6 + l.pos.x)) -
+        (Math.max(0, 1 - dist(pos, l.pos) / 27) * (14 + 1.8 * Math.sin(time * 6 + l.pos.x)) -
           light.intensity) *
         (1 - Math.exp(-dt * 9))
     }
-    for (const t of this.tiles.values()) for (const wheel of t.wheels) wheel.rotation.z = time * 0.29
+    for (const t of this.tiles.values()) {
+      for (const wheel of t.wheels) wheel.rotation.z = time * 0.29
+      for (const update of t.motion) update(time)
+    }
     for (const v of this.gates) {
       v.dead = this.state.data.open.includes(v.id)
       v.group.visible = !v.dead
@@ -742,9 +790,11 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
     }
     for (const it of this.items) {
       it.group.visible =
-        it.type === 'memory'
-          ? !this.state.data.memories.includes(it.id)
-          : !this.state.data.treasures.includes(it.id)
+        it.type === 'witness'
+          ? !this.state.data.witnesses.includes(it.id)
+          : it.type === 'memory'
+            ? !this.state.data.memories.includes(it.id)
+            : !this.state.data.treasures.includes(it.id)
       it.gem.rotation.y = time * 1.3
     }
   }

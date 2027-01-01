@@ -1,10 +1,24 @@
 # Orun · The Debt of Rain
 
-**Desktop Web 0.10 · The Rainworks** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
+**Desktop Web 0.11 · Heron Cut** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
 
-![The jade hoist in the rebuilt market](Preview/Rainworks-Market.jpg)
+![Heron Cut at the brook](Preview/Heron-Pass.jpg)
 
-**New in 0.10** · [Play the Rainworks](Design/Rainworks.md) · [Environment study and construction plan](Design/Environment-Plan.md)
+[Field guide, screenshots and design study](Design/Heron-Cut.md) · [Start on Windows](#run-on-windows) · [Verification](CHECKS.md)
+
+Start a journey on the slope above Loom Village. Cross the bridge toward the red lights, or turn left before the bridge and walk behind the waterfall. Press **G** by the desk to make a rubbing. The first mark leads to a woman waiting in Mulberry Wood.
+
+**Keeping an existing run** · Choose **Continue** and open **N → The ninth passenger → Follow lead** on the surface. Press **T** to travel along roads. Fight or walk around obstructions, then press **T** again. Starting a new journey replaces the current run.
+
+- **M** shows the eight district registers. Reach a bell to lift fog. A trip to a lit bell costs one crossing pass.
+- **I** opens the Arsenal. Prepare a paired school out of combat or fit the keeper weapons you recover. Select **Free rotation** to cycle through all four weapon types.
+- **N** tracks the eight witness marks and the decisions that unlock eight different endings. Finishing a seal costs four days. Each mark costs two. Death and combat contracts cost one each. Walking, resting and waiting cost nothing.
+
+![Loom Village after crossing the brook](Preview/Heron-Market.jpg)
+
+## Below the market
+
+**The Rainworks** · [Play the Rainworks](Design/Rainworks.md) · [Environment study and construction plan](Design/Environment-Plan.md)
 
 At the first shrine, walk to the glowing jade arrow on the left and press **G**. Below the market, open **M** to choose a lift or valve and **T** to follow the route. The lower world connects nine chambers to five surface locations. The surface adds working docks, eight wadeable streams, forests, farms, towers and merchant streets. **N** opens the journal and lets you pin any surface hoist.
 
@@ -134,10 +148,10 @@ See the [0.9 changes](Design/Hands-of-Orun.md) and the [0.8 handbook](Orun-Deskt
 
 The 10 × 10 km map has 100 named places, 20 connected roads, 10 river crossings, 50 local patrols, 10 ordered story encounters, 30 shrine checkpoints and 20 lost memories. Each region along the story road has a hunt, a three-wave shrine or a duel, and three chests including a gated vault. Track the clue in the Journal, use V near it, then follow the scent. Use a Grapple, Bashpole or Flaming Mane as specified in the vault entry.
 
-- Click a location on the map to pin it. Use **Clear pin** to return to the story target. Travel to a lit shrine outside combat by selecting its jade marker and **Travel to shrine**. Windstep follows the roads. Steer manually around obstacles on the last stretch to a remote pin.
+- Click a location on the map to pin it. Use **Clear pin** to return to the story target. Travel to a lit shrine outside combat by selecting its jade marker and **Travel · 1 pass**. Windstep follows the roads. Steer manually around obstacles on the last stretch to a remote pin.
 - Approach a new shrine after clearing nearby enemies to set your checkpoint. You can rest again with G. A blue Memory Flower adds three maximum vitality. Discover field notes by visiting sites, then hover on the map.
 - The Arsenal spends shards, amber, dust and seals on four tiers per weapon. Check the displayed cost before tempering. The fourth and eighth seals award a choice of permanent gifts for that journey.
-- Two endings, free roam and an endless trial are available at the end of the road. Starting a new journey replaces your campaign progress. Endings and the record remain.
+- Eight endings across playthroughs, free roam and an endless trial are available at the end of the road. Starting a new journey replaces your campaign progress. Endings and the record remain.
 - Progress, options and bindings are kept under the browser's local storage keys beginning with orun5/. Continue starts from a shrine. Use the same browser profile, host and port. Clearing site data may erase progress. The earlier Godot save format is separate.
 
 ## What is included

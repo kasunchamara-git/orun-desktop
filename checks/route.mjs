@@ -242,3 +242,78 @@ for (const a of pr.data.bridges)
       assert(w.hit(x, side * 11), 'End of dock at the deep river')
     }
 console.log('All 40 landings accessible from the bank')
+
+const { districts, ferryStops, endings, elapse, daysLeft, sceneProgress, technique } =
+  await import('../public/game/covenants.js')
+const { trunk, west } = await import('../public/game/hollow.js')
+const approaches = [trunk.slice(0, -1), west, ...districts.slice(1).map((q) => [q.fork, q.site])]
+for (const route of approaches) {
+  for (let l = 1; l < route.length; l++) {
+    const from = pr.point(...route[l - 1]),
+      to = pr.point(...route[l])
+    const steps = Math.ceil(dist(from, to) * 5)
+    for (let k = 0; k <= steps; k++) {
+      const p = from.clone().lerp(to, k / steps)
+      w.stream(p)
+      assert(!w.hit(p.x, p.z), 'Blocked approach at ' + p.x + ', ' + p.z)
+    }
+  }
+}
+for (const [x, z] of ferryStops) {
+  w.stream(pr.point(x, z))
+  assert(!w.hit(x, z))
+}
+for (const q of j.stories) {
+  assert(pr.nodes.get(q.fork.join(',')).links.length >= 3, 'Disconnected fork ' + q.name)
+  assert(
+    sceneProgress(j, q.id).scores.every((s) => s.total > 0),
+    'Empty category ' + q.name,
+  )
+}
+const logbook = new Journey(pr)
+const diary = logbook.data
+assert.equal(endings(diary).filter((q) => q.open).length, 2)
+const possible = new Set()
+for (const sluice of ['ward', 'relief']) {
+  Object.assign(diary, {
+    passages: { boats: true, song: true, loom: 4, kiln: 8, sluice },
+    valves: [0, 1, 2, 3],
+    witnesses: districts.map((q) => q.id),
+  })
+  for (const end of endings(diary)) if (end.open) possible.add(end.id)
+}
+assert.equal(possible.size, 8)
+elapse(diary, 66)
+assert.equal(daysLeft(diary), 0)
+assert(!endings(diary).find((v) => v.id === 'dawn').open)
+const keeper = logbook.wardens[0]
+logbook.victory(keeper)
+logbook.victory(keeper)
+assert.deepEqual(diary.forged, [0])
+const fighting = {
+  j: logbook,
+  hp: 30,
+  maxHP: 100,
+  guard: 12,
+  maxGuard: 100,
+  streak: 5,
+  fx: { line() {} },
+  game: { sound: { fx() {} } },
+}
+const dummy = { pos: pr.point(0, 4648), bleed: 1, burn: 1 }
+const strike = (school, weapon, kind = 'swift') => {
+  Object.assign(diary, { school, weapon })
+  return technique(fighting, dummy, { i: weapon, kind, tier: 0 })
+}
+assert.equal(strike(-1, 0).pressure, 8)
+strike(0, 0, 'switch')
+assert.equal(fighting.hp, 39)
+assert.equal(strike(1, 3, 'switch').pressure, 45)
+assert.equal(strike(3, 1).scale, 1.3)
+fighting.sparks = 2
+strike(4, 2, 'perfect')
+assert.equal(fighting.sparks, 3)
+assert.equal(strike(5, 1).extra, 26)
+console.log(
+  'Heron Cut, eight witness paths, both ferry stops, district counts, eight outcomes and paired bonuses verified',
+)

@@ -1,3 +1,4 @@
+import { schools } from './covenants.js'
 import { read, store } from './core.js'
 export const defaultKeys = {
   forward: 'KeyW',
@@ -104,7 +105,7 @@ export const presets = [
     chroma: false,
   },
   {
-    scale: 75,
+    scale: 86,
     shadows: 1024,
     wet: 1,
     rain: 2,
@@ -146,11 +147,11 @@ presets.forEach((p, i) =>
   }),
 )
 export const defaults = {
-  preset: 1,
+  preset: 2,
   dynamic: true,
   spatial: true,
   feet: 69,
-  ...presets[1],
+  ...presets[2],
   exposure: 110,
   fps: false,
   assist: 1,
@@ -300,10 +301,22 @@ export class Input {
     })
   }
   capture() {
-    if (document.pointerLockElement === this.canvas || this.g.menu) return
+    // Pause/resume and mousedown may share a single user gesture. Do not
+    // enqueue overlapping browser lock requests or retry after a rejected lock.
+    if (document.pointerLockElement === this.canvas || this.g.menu || this.lockPending) return
+    if (navigator.userActivation && !navigator.userActivation.isActive) return
+    this.lockPending = true
     try {
-      this.canvas.requestPointerLock()?.catch(() => this.g.note('Click the scene to capture the mouse'))
+      const request = this.canvas.requestPointerLock()
+      Promise.resolve(request)
+        .catch(() => {
+          if (!this.g.menu) this.g.note('Click the scene to capture the mouse')
+        })
+        .finally(() => {
+          this.lockPending = false
+        })
     } catch {
+      this.lockPending = false
       this.g.note('Click to restore camera control')
     }
   }
@@ -389,7 +402,13 @@ export class Input {
     switch (id) {
       case 'next':
       case 'previous':
-        c.switchWeapon((g.j.data.weapon + (id === 'next' ? 1 : 3)) % 4)
+        {
+          const d = g.j.data,
+            pair = schools[d.school]?.pair
+          c.switchWeapon(
+            pair ? (pair[0] === d.weapon ? pair[1] : pair[0]) : (d.weapon + (id === 'next' ? 1 : 3)) % 4,
+          )
+        }
         break
       case 'deflect':
         c.defend(true)

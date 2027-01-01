@@ -117,6 +117,7 @@ for (const file of [
   'notices/three.txt',
 ])
   verify(file, assets)
+for (const item of Object.values(m.props)) if (item.mask) verify(item.mask, assets)
 for (const item of Object.values(m.surfaces))
   for (const ref of Object.values(item)) if (ref) verify(ref, assets)
 for (const item of Object.values({ ...m.props, ...m.characters, ...m.motions })) verify(item.file, assets)

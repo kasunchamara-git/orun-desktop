@@ -355,7 +355,10 @@ export class Passages {
   complete(msg) {
     const g = this.g,
       q = this.local
-    if (this.active === 0) g.combat.meds[0] = Math.min(4, g.combat.meds[0] + 1)
+    if (this.active === 0) {
+      const dew = g.j.data.medicines.indexOf(0)
+      g.combat.meds[dew] = Math.min(4, g.combat.meds[dew] + 1)
+    }
     g.j.award([2, 1, 1, 3])
     this.sync()
     g.note(msg + '   /   ' + q.reward, 4800)

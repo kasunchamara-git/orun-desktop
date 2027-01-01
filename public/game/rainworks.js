@@ -218,7 +218,7 @@ export function excavate(g) {
   const scene = new T.Scene(),
     m = g.world.m,
     random = rng(729),
-    b = new Batch(scene, null),
+    b = new Batch(scene, g.assets),
     t = { b }
   scene.background = new T.Color(0x05161c)
   scene.fog = new T.FogExp2(scene.background, 0.042)
@@ -246,6 +246,9 @@ export function excavate(g) {
       }
       const put = frame(t, x + dx * 3.12, y, z + dz * 3.12, yaw)
       put(wall, m.wall, 0, 0, 0)
+      if (r && (x + z + d * 11) % 5 === 0) b.prop('roots', x + dx * 2.86, y - 0.22, z + dz * 2.86, 0.78, yaw)
+      if ((x + z + d) % 4 === 0) b.prop('mossRock', x + dx * 2.94, y - 0.17, z + dz * 2.94, 0.78, yaw)
+      if (r && [3, 5, 8].includes(r.id) && d === 0) b.prop('sherd', x + dx * 2.46, y, z + dz * 2.46, 1.2, yaw)
       for (let n = 0; n < 4; n++) {
         put(rubble, m.wall, random() * 6 - 3, random() * 0.31 - 0.29, 0.16, 1 + random() * 2, 1.7, 1.03, n)
         put(

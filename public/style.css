@@ -942,3 +942,28 @@ kbd {
 .story {
   border-top: 1px solid #bba06c6e;
 }
+
+/* The paper register shares its rules with the shrine atlas. */
+.districts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 10px 0;
+}
+.districts button {
+  padding: 7px 10px;
+  font-size: 15px;
+}
+.regioninfo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  border-bottom: 1px solid #96765066;
+  margin: 0 0 16px;
+}
+.regioninfo h3, .regioninfo p { margin: 6px 0 }
+.inklog { margin: 20px 0 28px }
+.inklog .grid { margin: 14px 0; row-gap: 8px }
+.inklog summary { cursor: pointer; color: #e5c792; padding: 9px 0 }
+.inklog p { margin: 8px 0 14px }

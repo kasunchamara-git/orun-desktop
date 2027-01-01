@@ -302,7 +302,7 @@ export class Actor {
     this.weapons = []
     for (const side of i === 1 ? ['handr', 'handl'] : ['handr']) {
       const hand = this.bones[side] || this.bones.handr || this.body
-      const item = weaponMesh(i, tier)
+      const item = weaponMesh(i, tier, this.variants?.includes(i))
       const grip = this.grip[side] || {}
       item.position.fromArray(grip.position || [side === 'handr' ? -0.052 : 0.052, 0.097, 0])
       item.rotation.fromArray(grip.rotation || [0, 0, 0])

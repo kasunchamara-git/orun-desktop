@@ -116,31 +116,35 @@ export const leaves = (() => {
     p = [],
     uv = [],
     inds = []
-  for (let k = 0; k < 28; k++) {
-    const a = k * 2.4,
-      y = 3.1 + k * 0.24,
-      w = 0.045 + 0.013 * (k % 3),
-      r = 0.54 + (k % 5) * 0.17
-    const c = Math.cos(a),
-      s = Math.sin(a),
-      i = p.length / 3
-    p.push(
-      0,
-      y,
-      0,
-      c * r * 0.44 - s * w,
-      y + 0.23,
-      s * r * 0.44 + c * w,
-      c * r,
-      y - 0.18 + 0.12 * (k % 4),
-      s * r,
-      c * r * 0.44 + s * w,
-      y + 0.2,
-      s * r * 0.44 - c * w,
-    )
-    uv.push(0, 0, 0.5, 1, 1, 1, 1, 0)
-    inds.push(i, i + 1, i + 2, i, i + 2, i + 3)
+  // Thin fans of arched leaves at alternating nodes instead of triangular sheets.
+  for (let k = 0; k < 10; k++) {
+    const angle = k * 2.4,
+      h = 3.2 + k * 0.66
+    for (let j = 0; j < 7; j++) {
+      const a = angle + 0.32 * (j - 3),
+        r = 0.44 + 0.34 * Math.cos(0.48 * (j - 3)) + 0.1 * Math.sin(k * 43)
+      const ca = Math.cos(a),
+        sa = Math.sin(a),
+        i = p.length / 3
+      for (let n = 0; n <= 3; n++) {
+        const t = n / 3,
+          w = n === 3 ? 0.002 : n === 0 ? 0.009 : 0.028
+        for (const side of [-1, 1]) {
+          p.push(
+            ca * r * t - side * sa * w,
+            h + 0.22 * Math.sin(3.14 * t) - t * t * (0.13 + 0.06 * (j % 3)),
+            sa * r * t + side * ca * w,
+          )
+          uv.push(t, side < 0 ? 0 : 1)
+        }
+        if (n < 3) {
+          const v = i + 2 * n
+          inds.push(v, v + 1, v + 2, v + 2, v + 1, v + 3)
+        }
+      }
+    }
   }
+  g.userData.range = 34
   g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setIndex(inds)
@@ -186,12 +190,22 @@ export class Batch {
       mesh.castShadow = !lit && geo !== leaves && geo !== orb
       mesh.receiveShadow = !lit
       // Thin out costly fern and cliff scans before submitting the instance buffer.
-      if ((geo.userData.range || (geo.index?.count || 0) >= 3000) && this.assets) {
+      if (
+        ((this.local && matrices.length > 7) || geo.userData.range || (geo.index?.count || 0) >= 3000) &&
+        this.assets
+      ) {
         mesh.userData.batch = matrices
         mesh.userData.range =
-          geo.userData.range ?? (geo.index.count > 15000 ? 35 : geo.index.count > 11000 ? 57 : 77)
+          geo.userData.range ??
+          (geo.index?.count > 15000
+            ? 35
+            : geo.index?.count > 11000
+              ? 57
+              : geo.index?.count >= 3000
+                ? 77
+                : 104)
         mesh.frustumCulled = false
-        if (geo.userData.range || geo.index?.count > 15000) mesh.castShadow = false
+        if (geo.userData.range && geo.userData.range <= 35) mesh.castShadow = false
       }
       if (lit) glow(mesh)
       this.group.add(mesh)

@@ -1,5 +1,11 @@
 # Asset guide
 
+## Heron Cut 0.11
+
+See [asset origins and licences](public/assets/notices/credits.txt) for the local Poly Haven scans and JPEG maps. Nine simplified models add a rock face, moss-covered rocks, grasses, roots, bark, casks, buckets, pottery and crates. They share the prop loader with the existing glTF collection. The four cutout foliage entries use a separate grayscale mask. A low texture cap limits the full-resolution surface maps. The optional court pack is unchanged.
+
+Two new speaking roles reuse the Anji and Varuk appearances. The four keeper weapons use the corresponding base rig and move set with new geometry and effects. No game footage or third-party game assets are embedded in the build.
+
 ## Highroads 0.8
 
 [Anji and Varuk](Art/Highroads/README.md) use stock Nila and Vey bodies with separate color palettes until supplied GLBs replace them. Sunspoke and Cloudspindle are modelling references. [The handbook](Orun-Desktop-0.8-Handbook.md) covers character fitting, playable actions and the local HD install. The court surfaces are generated locally by tools/stonework.mjs. The site IDs in public/game/places.js correspond to routes.json. Change the court version in the generator when changing a baked material recipe.

@@ -20,9 +20,9 @@ export function daylight(horizon) {
       vec2 p=d.xz/max(.10,d.y+.08)*1.9+clock*vec2(.009,-.006);
       float n=.53*noise(p)+.27*noise(2.3*p)+.135*noise(p*5.)+.065*noise(p*12.);
       float light=max(0.,dot(d,normalize(vec3(-21.,29.,-13.))));
-      vec3 sky=mix(vec3(.12,.43,.82),vec3(.07,.26,.63),max(0.,d.y));
-      sky=mix(sky,vec3(1.26,1.32,1.35),smoothstep(.41,.79,n));
-      sky+=vec3(1.35,1.1,.73)*(pow(light,12.)*.4+pow(light,330.)*2.+smoothstep(.9994,.9998,light)*7.);
+      vec3 sky=mix(haze*1.29,haze*.58,max(0.,d.y));
+      sky=mix(sky,vec3(.7,.76,.78),smoothstep(.37,.9,n));
+      sky+=vec3(1.35,1.1,.73)*(pow(light,16.)*.45+pow(light,220.)*.48);
       gl_FragColor=vec4(mix(haze,sky,smoothstep(-.05,.55,d.y)),1.);
     }`,
   })

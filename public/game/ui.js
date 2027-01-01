@@ -1,3 +1,5 @@
+import { daysLeft, districtAt, litRegion, prepare, endings } from './covenants.js'
+import { regionalPanel, veil, witnesses, loadouts } from './atlas.js'
 import { channels, bend } from './estuary.js'
 import { panel, Calibrator } from './calibrator.js'
 import { charms, skills, edges } from './edges.js'
@@ -73,6 +75,8 @@ export class UI {
         break
       case 'level':
         j.newGame(+n)
+        j.data.approach = true
+        j.save()
         g.world.restart()
         g.open('Prologue')
         break
@@ -100,7 +104,34 @@ export class UI {
         j.train(n)
         this.draw(true)
         break
+      case 'region':
+        this.region = +n
+        this.draw(true)
+        break
+      case 'witness': {
+        const q = j.stories[+n]
+        j.mark(q.pos, q.title)
+        g.course = []
+        g.resume()
+        break
+      }
+      case 'school':
+        prepare(g, +n)
+        this.draw(true)
+        break
+      case 'relic': {
+        const d = j.data,
+          i = +n
+        if (!d.forged.includes(i) || g.trial || c.engaged || c.downed || c.move) return
+        if (d.variants.includes(i)) d.variants.splice(d.variants.indexOf(i), 1)
+        else d.variants.push(i)
+        if (d.weapon === i) g.hero.equip(i, d.levels[i])
+        j.save()
+        this.draw(true)
+        break
+      }
       case 'meds':
+        c.meds.reverse()
         j.data.medicines.reverse()
         j.save()
         this.draw(true)
@@ -169,6 +200,7 @@ export class UI {
         g.open('Passage')
         break
       case 'end':
+        if (g.menu !== 'Choice' || !endings(j.data).some((v) => v.id === n && v.open)) return
         j.data.ending = n
         if (!j.data.ends.includes(n)) j.data.ends.push(n)
         j.save()
@@ -205,12 +237,12 @@ export class UI {
     let html = ''
     switch (mode) {
       case 'Home':
-        html = `<div class="logo"><span class="seal">雨</span><div class="brand">ORUN　 /　 RAINWORKS　 ·　 0.10</div></div>
+        html = `<div class="logo"><span class="seal">雨</span><div class="brand">ORUN　 /　 HERON CUT　 ·　 0.11</div></div>
       <h1>The Debt<br><i>of Rain</i></h1><p>Every storm costs a memory.</p><div class="actions">
       ${d.active ? btn(d.ending ? 'Roam the province' : 'Continue　 /　' + num(Math.min(10, d.chapter + 1)) + ' <span>◆</span>', 'continue', 'primary wide') : ''}
       ${btn(d.active ? 'New journey' : 'Begin the journey <span>◆</span>', 'start', d.active ? 'wide' : 'primary wide')}
       ${btn('Sword school', 'story')}${btn('Settings', 'Graphics')}${d.ends.length ? btn('Endless trial', 'trial', 'wide') : ''}</div>
-      <footer>DESKTOP　 /　 WEBGL 2　　 ·　　 ENDINGS　${d.ends.length} / 2</footer>`
+      <footer>DESKTOP　 /　 WEBGL 2　　 ·　　 ENDINGS　${d.ends.length} / 8</footer>`
         break
       case 'Difficulty':
         html = this.card(
@@ -230,7 +262,7 @@ export class UI {
         html = this.card(
           'A storm for a memory',
           'ACT I　 /　 THE COPPER STEPS',
-          `<p>It has rained for the first time in seven years. This morning a potter forgot how to make a cup. The bells have taken another payment.</p><p>“I hid the stolen skills in my weaving, Kesara. Hold the steps until morning. Whatever you hear, do not pull me up.”</p><div class="sub">Ila　 /　 Your sister</div><p>A voice calls from behind the gate. The jade hoist on the left leads to the Rainworks. For the rescue, keep walking to the golden key and use ${keyName(g.input.keys.interact)} to help. Open the journal with ${keyName(g.input.keys.journal)} to find the other stories.</p>`,
+          `<p>It has rained for the first time in seven years. This morning a potter forgot how to make a cup. The bells have taken another payment.</p><p>“I hid the stolen skills in my weaving, Kesara. Hold the steps until morning. Whatever you hear, do not pull me up.”</p><div class="sub">Ila　 /　 Your sister</div><p>Follow the lanterns to the market. Take the bridge or look behind the falls on your left. Past the bell, the jade arrow leads underground. Press ${keyName(g.input.keys.interact)} to take the key on the west bench and free Sen. Open the journal with ${keyName(g.input.keys.journal)} to find the other stories.</p>`,
           btn('Take the road', 'continue', 'primary'),
         )
         break
@@ -273,18 +305,23 @@ export class UI {
       case 'Choice':
         html = this.card(
           'The last payment',
-          'CROWN SLUICE',
-          '<p>The buried canal can save the valley. To turn the final wheel the bell demands one skill, freely given.</p><p>Ila answers with three knocks. She is ready.</p>',
-          btn('Give the sword', 'end:sword', 'primary') + btn('Give the loom', 'end:loom'),
+          'CROWN SLUICE　 /　 ' + daysLeft(d) + ' DAYS',
+          '<p>The buried canal can save the valley. The bell demands payment. Ila answers with three knocks. She is ready.</p>',
+          endings(d)
+            .map((v) =>
+              btn(v.open ? v.action : '◇ ' + v.hint, 'end:' + v.id, v.open ? 'primary' : '', !v.open),
+            )
+            .join(''),
         )
         break
-      case 'Dawn':
+      case 'Dawn': {
+        const end = endings(d).find((v) => v.id === d.ending)
         html = this.card(
-          d.ending === 'sword' ? 'The first lesson' : 'A crooked thread',
-          'DAWN　 /　 ' + d.ends.length + ' OF 2 ENDINGS',
-          (d.ending === 'sword'
-            ? '<p>A potter remembers his hands. You cannot remember how to hold a sword. Ila moves your fingers onto the hilt and taps out the first lesson.</p>'
-            : '<p>The valley grows green. Ila forgets weaving. In the old sword school, where every craft is taught twice, she holds her first crooked length of cloth.</p>') +
+          end.title,
+          'DAWN　 /　 ' + d.ends.length + ' OF 8 ENDINGS',
+          '<p>' +
+            end.story +
+            '</p>' +
             (d.passages.loom === 4
               ? '<p>Sen counts the strokes of a shuttle. Tavi taps the same rhythm against your wrist.</p>'
               : '') +
@@ -297,6 +334,7 @@ export class UI {
           resume + btn('Main menu', 'home'),
         )
         break
+      }
       default: {
         const items = tabs.filter((x) => !this.openedFromHome || pages[x])
         html = `<section class="panel"><header><span class="seal">雨</span><h2>${mode}</h2><span class="right note">THE DEBT OF RAIN　 /　 ${this.openedFromHome ? 'OPTIONS' : 'PAUSED'}</span></header>
@@ -369,6 +407,7 @@ export class UI {
     if (mode === 'Wardrobe') return panel
     if (mode === 'Arsenal') {
       return (
+        loadouts(g, btn) +
         '<div class="sub">' +
         resources.map((n, i) => d.bag[i] + ' ' + n).join('　　 ') +
         '</div><div class="grid">' +
@@ -410,10 +449,14 @@ export class UI {
       )
     }
     if (mode === 'Map')
-      return `<div class="mapgrid"><canvas id="atlas" width="940" height="940"></canvas><div><div class="sub">10 × 10 km　 /　 North up</div><h3 id="site">${g.area}</h3><p id="history">Hover over a landmark for its name. Click to pin a destination. Select a lit shrine to travel.</p><p>Pale rings　Hands of Orun<br>Gold rings　Memories<br>Red dots　Patrols<br>Jade diamonds　Shrines<br>White arrow　Kesara<br>Amber peaks　Summits ${d.summits.length}/100</p><div id="routeHint" class="sub">${j.pin ? 'Pinned　' + j.pinTitle : 'Target　' + j.objective}</div>${btn('Clear pin', 'clear')}<div id="warp"></div><p>Use ${keyName(g.input.keys.wind)} to follow roads outside combat. Cross wild ground by hand.</p></div></div>`
-    const count = d.kills.filter((i) => i >= 10).length
+      return (
+        regionalPanel(g, this.region, btn) +
+        `<div class="mapgrid"><canvas id="atlas" width="940" height="940"></canvas><div><div class="sub">10 × 10 km　 /　 North up</div><h3 id="site">${g.area}</h3><p id="history">Hover over a landmark for its name. Click to pin a destination. Select a lit shrine to travel for one pass. Discover bells and records for two passes each. Open a sealed cache for one.</p><p>Pale rings　Hands of Orun<br>Gold rings　Memories<br>Red dots　Patrols<br>Jade diamonds　Shrines<br>White arrow　Kesara<br>Amber peaks　Summits ${d.summits.length}/100</p><div id="routeHint" class="sub">${j.pin ? 'Pinned　' + j.pinTitle : 'Target　' + j.objective}</div>${btn('Clear pin', 'clear')}<div id="warp"></div><p>Use ${keyName(g.input.keys.wind)} to follow roads outside combat. Cross wild ground by hand.</p></div></div>`
+      )
+    const count = d.kills.filter((i) => i >= 10 && i < 60).length
     return `<div class="sub">SEALS ${d.chapter}/10　 ·　 PATROLS ${count}/50　 ·　 SHRINES ${d.shrines.length}/30　 ·　 PLACES ${d.visited.length}/100</div>
   <h3>${g.trial ? 'Endless trial' : j.objective}</h3><p>${j.seal < 10 ? j.pr.legend.lore[j.seal] : 'The canals run again. Search for the last memories.'}</p>
+  ${g.trial ? '' : witnesses(g, btn)}
   ${g.under.journal(btn)}
   <div class="sub">Hands of Orun　 /　 ${g.passages.list().filter((q) => q.done).length} of 5</div>
   <div class="grid">${g.passages
@@ -464,9 +507,10 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
       }
       ctx.strokeStyle = '#aa8e5d'
       ctx.lineWidth = 2
-      for (const road of j.pr.data.roads) {
+      for (const [a, b] of j.pr.edges) {
         ctx.beginPath()
-        road.forEach(([x, z]) => ctx.lineTo(screen(x), screen(z)))
+        ctx.moveTo(screen(a.p.x), screen(a.p.z))
+        ctx.lineTo(screen(b.p.x), screen(b.p.z))
         ctx.stroke()
       }
       const dot = (p, color, r, shape = 'dot') => {
@@ -502,6 +546,7 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
           dot(e.pos, e.story ? '#ffad53' : '#ff5632', e.story ? 16 : 4, e.story ? 'ring' : 'dot')
       })
       for (const q of g.passages.list()) if (!q.done) dot(q.pos, '#e9ecff', 11, 'ring')
+      veil(ctx, j, screen, dot)
       if (j.pin) dot(j.pin, '#fff', 18, 'ring')
       dot(g.hero.pos, 'white', 9, 'arrow')
     }
@@ -512,6 +557,11 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
         p = V(x, 0, z)
       const i = j.locations.findIndex((b) => dist(b, p) < 210),
         s = j.shrines.findIndex((b) => dist(b, p) < 132)
+      if (!litRegion(j, districtAt(z).id) && s < 0) {
+        $('site').textContent = 'Uncharted'
+        $('history').textContent = 'Approach a jade bell to reveal this district.'
+        return
+      }
       const hill = j.pr.hills.find(
         (h) =>
           dist(h, p) < 48 &&
@@ -536,7 +586,7 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
         $('routeHint').textContent = 'Pinned　' + label
         $('warp').innerHTML =
           !hill && s >= 0 && d.shrines.includes(s)
-            ? btn('Travel to shrine', 'warp:' + s, 'primary', g.combat.engaged)
+            ? btn('Travel · 1 pass', 'warp:' + s, 'primary', g.combat.engaged || !d.passes)
             : ''
         draw()
       }
@@ -565,11 +615,11 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
     $('distance').textContent = Math.round(dist(h.pos, under ? g.under.goal.pos : goal)) + ' m'
     $('needle').style.transform = 'rotate(' + -delta(angle(h.pos, goal) - g.yaw) + 'rad)'
     $('tracker').innerHTML =
-      `<small>${g.trial ? 'TRIAL　' + g.trialCount : 'SEALS　' + num(d.chapter) + ' / 10'}</small>${g.trial ? 'Survive' : j.objective}<em>${kn('journal')}　Journal　　 ${kn('map')}　Map　　 ${kn('arsenal')}　Arsenal</em>`
+      `<small>${g.trial ? 'TRIAL　' + g.trialCount : 'SEALS　' + num(d.chapter) + ' / 10 · ' + daysLeft(d) + ' DAYS'}</small>${g.trial ? 'Survive' : j.objective}<em>${kn('journal')}　Journal　　 ${kn('map')}　Map　　 ${kn('arsenal')}　Arsenal</em>`
     if (under)
       $('tracker').innerHTML =
         `<small>RAINWORKS　 ${g.under.done.length} / 4</small>${g.under.title}<em>${kn('map')}　Map　　 ${kn('wind')}　Follow route</em>`
-    const q = under ? null : g.passages.local
+    const q = under || h.pos.z > 4656 ? null : g.passages.local
     const objective = $('passage')
     objective.hidden = !q || q.done || c.engaged || g.trial
     if (!objective.hidden) {

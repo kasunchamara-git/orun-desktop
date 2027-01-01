@@ -51,7 +51,11 @@ const jar = new T.LatheGeometry(
 export function lantern(put, m, x, y, z, d = 1) {
   put(orb, m.lacquer, x, y, z, 0.54 * d, 0.69 * d, 0.54 * d)
   for (const k of [-1, 1]) put(band, m.brass, x, y + 0.317 * k * d, z, 0.33 * d, 0.07 * d, 0.33 * d)
-  put(band, m.gold, x, y, z, 0.55 * d, 0.086 * d, 0.55 * d, 0, 0, 0, true)
+  put(band, m.brass, x, y, z, 0.55 * d, 0.026 * d, 0.55 * d, 0, 0, 0, true)
+  for (let j of [-3, -2, -1, 1, 2, 3]) {
+    const w = Math.sqrt(1 - (j * 0.236) ** 2) * 0.55 * d
+    put(band, m.red, x, y + j * 0.081 * d, z, w, 0.014 * d, w)
+  }
   put(pole, m.red, x, y - 0.52 * d, z, 0.048 * d, 0.35 * d, 0.048 * d)
 }
 function shop(put, m, n) {
@@ -212,6 +216,9 @@ function festoon(w, t, x, z, span, height, phase) {
 export function firstStreet(w, t, within) {
   const { b } = t,
     m = w.m
+  if (within(0, 4640))
+    for (const x of [-3, 2.7])
+      t.lamps.push({ pos: w.province.point(x, 4640).add(new T.Vector3(0, 2.6, 0)), color: 0xff5218 })
   if (within(0, 4631)) w.gate(t, 0, w.height(0, 4631), 4631, 0)
   for (const side of [-1, 1]) {
     for (const [i, z] of [4651, 4642.6, 4634, 4624.2, 4615.6, 4606.8, 4590, 4581.3].entries()) {

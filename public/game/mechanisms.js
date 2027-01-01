@@ -24,7 +24,7 @@ export function doors(root, p, m) {
       for (let k = 0; k < 14; k++)
         b.item(
           beam,
-          k % 4 === 1 ? m.dark : m.red,
+          k % 5 === 1 ? m.timber : m.gate,
           (-s * (k + 0.5) * span) / 14,
           2.08,
           0,

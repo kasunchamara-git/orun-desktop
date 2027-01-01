@@ -1,3 +1,5 @@
+import { districtAt, witnessPrompt, readWitness, legacies, elapse, ferryStops } from './covenants.js'
+import { start as trailHead, inPass } from './hollow.js'
 import { Undercity } from './undercity.js'
 import { Passages } from './passages.js'
 import { Stonework } from './stonework.js'
@@ -57,6 +59,18 @@ class Game {
           Math.hypot(h.x + 88, h.z - 32) < Math.hypot(best.x + 88, best.z - 32) ? h : best,
         ).id,
         text: 'Varuk   /   The spillway took our footpath. I marked the high ground. On the road, leap and cut before your feet touch stone.',
+      },
+    )
+    this.contacts.push(
+      {
+        pos: this.pr.point(280.92, 3433.53),
+        model: 'Anji',
+        text: 'Runi   /   I can tell my boy’s stitch by touch. Bring me the manifest behind the waterfall above Loom.',
+      },
+      {
+        pos: this.pr.point(-105.1, 120.37),
+        model: 'Varuk',
+        text: 'Leth   /   Bring me the cast sun. I can run the rope ferry with that.',
       },
     )
     this.fx = new Effects(this.scene, this.world)
@@ -197,7 +211,10 @@ class Game {
     const d = this.j.data
     this.trial = trial
     this.trialCount = 0
-    this.resetAt(this.j.shrines[trial ? 0 : d.checkpoint])
+    this.resetAt(
+      !trial && d.approach ? this.pr.point(...trailHead) : this.j.shrines[trial ? 0 : d.checkpoint],
+    )
+    if (!trial && d.approach) this.pitch = 0.235
     this.ui.openedFromHome = false
     if (trial) this.nextDuel()
     else {
@@ -217,6 +234,10 @@ class Game {
   warp(i) {
     if (this.under.active) return
     if (!this.j.data.shrines.includes(i) || this.combat.engaged || this.trial) return
+    if (dist(this.hero.pos, this.j.shrines[i]) < 1.2) return this.note('Already at this shrine')
+    if (!this.j.data.passes || this.transition || this.passages.action || this.combat.downed) return
+    this.j.data.passes--
+    this.j.data.approach = false
     this.j.data.checkpoint = i
     this.j.save()
     this.j.mark(null, '')
@@ -249,6 +270,10 @@ class Game {
       return
     }
     const rec = e.rec
+    if (rec.band && !d.cleared.includes(rec.band)) {
+      d.cleared.push(rec.band)
+      j.save()
+    }
     if (rec.side !== undefined && c.enemies.some((other) => other.rec.side === rec.side)) return
     if (
       rec.side !== undefined &&
@@ -261,6 +286,10 @@ class Game {
       return
     }
     j.victory(rec)
+    if (rec.district != null) {
+      if (rec.weapon === d.weapon) this.hero.equip(d.weapon, d.levels[d.weapon])
+      return this.note('Recovered ' + legacies[rec.weapon][0] + ' · Equipped in the Arsenal', 3600)
+    }
     if (j.pin && dist(rec.pos, j.pin) < 5) j.mark(null, '')
     this.note(
       rec.name +
@@ -272,6 +301,10 @@ class Game {
       this.transition = { time: 1.23, page: j.seal === 10 ? 'Choice' : 'Boon' }
   }
   fall() {
+    if (!this.trial) {
+      elapse(this.j.data, 1)
+      this.j.save()
+    }
     this.transition = { time: 1.15, page: 'Fallen' }
   }
   vector() {
@@ -331,7 +364,9 @@ class Game {
     this.passages.tick(dt)
     const place = nearest(p, j.locations, 178),
       index = j.locations.indexOf(place)
-    this.area = index >= 0 ? this.pr.data.sites[index][2] : 'High country'
+    this.area = inPass(p.x, p.z) ? 'Heron Cut' : index >= 0 ? this.pr.data.sites[index][2] : 'High country'
+    const area = districtAt(p.z)
+    if (dist(p, j.stories[area.id].pos) < 40) this.area = area.name
     if (place && dist(place, p) < 72 && !d.visited.includes(index)) {
       d.visited.push(index)
       j.save()
@@ -361,9 +396,16 @@ class Game {
     if (c.engaged || c.downed) return
     const shrine = nearest(p, j.shrines, 5.5),
       i = j.shrines.indexOf(shrine)
+    if (shrine && d.approach) {
+      d.approach = false
+      j.save()
+    }
     if (shrine) {
       if (!d.shrines.includes(i) || d.checkpoint !== i) {
-        if (!d.shrines.includes(i)) d.shrines.push(i)
+        if (!d.shrines.includes(i)) {
+          d.shrines.push(i)
+          d.passes += 2
+        }
         d.checkpoint = i
         c.hp = c.maxHP
         c.rest()
@@ -401,6 +443,7 @@ class Game {
     if (lift && (!this.near || this.near.kind === 'rest')) this.near = lift
     const nearby = this.passages.nearby()
     if (nearby && (this.near?.kind !== 'talk' || nearby.range < dist(person.pos, p))) this.near = nearby
+    this.near = witnessPrompt(this) || this.near
     if (
       j.pin &&
       !this.passages.posts.includes(j.pin) &&
@@ -413,6 +456,19 @@ class Game {
     if (!this.near || this.combat.engaged || this.combat.downed || this.trial) return
     const { kind, item } = this.near
     if (this.passages.action) return
+    if (kind === 'witness') return readWitness(this, item)
+    if (kind === 'ferry') {
+      const end = this.pr.point(...ferryStops[1 - this.near.id])
+      if (this.combat.move || this.transition || this.world.hit(end.x, end.z)) return
+      this.hero.pos.copy(end)
+      this.course = []
+      this.boom = 1
+      this.yaw = this.hero.facing = end.z < 0 ? Math.PI : 0
+      this.near = null
+      this.sound.fx('bell')
+      this.note('Leth carries you across the Vows.')
+      return
+    }
     if (kind === 'lift') return this.under.travel(this.near.id)
     if (kind === 'valve') return this.under.turn(this.near.id)
     if (kind === 'passage') return this.passages.use()
@@ -433,6 +489,10 @@ class Game {
           4800,
         )
       }
+      if (this.contact.text.startsWith('Runi') && this.j.data.witnesses.includes(1))
+        return this.note('Runi   /   Tell Sen to follow the line of lanterns. I will wait.', 4300)
+      if (this.contact.text.startsWith('Leth') && this.j.data.witnesses.includes(4))
+        return this.note('Leth   /   Take the east ramp on the south bank. The boat is yours.', 4300)
       const hill = this.pr.hills[this.contact.summit]
       if (hill) {
         if (this.j.data.summits.includes(hill.id)) {
@@ -519,7 +579,7 @@ class Game {
     end.copy(center).addScaledVector(off, this.boom)
     if (this.under.active) end.y = Math.min(end.y, this.world.height(end.x, end.z) + 4.3)
     end.y = Math.max(end.y, this.world.height(end.x, end.z) + 0.49)
-    if (!this.under.active) {
+    if (!this.under.active && !inPass(end.x, end.z)) {
       // The visual waterline sits above the walkable bed, especially on steep banks.
       end.y = Math.max(end.y, this.pr.sample(end.x, end.z) + 0.56)
     }

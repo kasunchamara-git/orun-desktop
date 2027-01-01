@@ -34,14 +34,14 @@ export function current() {
       float r=sin(p.x*3.-clock*2.+sin(p.y*7.+clock))+.49*sin(p.y*21.+clock*2.+p.x*5.);
       vec3 n=normalize(vec3(.08*sin(p.y*14.+clock),1.,.09*r));
       float f=pow(1.-clamp(dot(n,normalize(cameraPosition-wp)),0.,1.),3.);
-      vec3 c=mix(vec3(.013,.105,.112),vec3(.49,.68,.78),.12+f*.76);
+      vec3 c=mix(vec3(.01,.052,.045),vec3(.22,.29,.32),.12+f*.76);
       c+=.16*smoothstep(1.,1.46,r)+.26*smoothstep(.81,1.,bank)*(.75+r*.25);
       gl_FragColor=vec4(c,(.87-.18*r)*(1.-smoothstep(45.,87.,distance(wp,cameraPosition))));
     }`,
   })
 }
 
-const hull = surface(
+export const hull = surface(
   9,
   18,
   (u, v) => {
@@ -55,7 +55,7 @@ const hull = surface(
   4,
   1,
 )
-const awning = surface(
+export const awning = surface(
   10,
   4,
   (u, v) => [(u - 0.5) * 3.8, Math.sin(v * Math.PI) * 1.33, Math.cos(v * Math.PI) * 1.15],
@@ -111,7 +111,10 @@ export function shore(w, t, x0, z0, grass, rock) {
         z = bend(x, base) + (i % 2 ? 1 : -1) * (width(x) + r() * 1.5)
       if (pr.sample(x, z, 1) < 3.9 || pr.ridgeAt(x, z)) continue
       const y = w.height(x, z)
-      b.item(rock, m.rock, x, y - 0.12, z, 1.5, 0.51 + r(), 1.3, i)
+      const baseSize = r()
+      if (i % 6 === 0) b.prop('mossRock', x, y - 0.2, z, 0.54 + baseSize * 0.34, i)
+      else if (i % 3 === 0) b.prop('tussock', x, y - 0.12, z, 3.35, i)
+      else b.item(rock, m.rock, x, y - 0.12, z, 1.5, 0.51 + baseSize, 1.3, i)
       b.item(grass, m.green, x + 0.45, y, z, 0.9, 1 + r(), 0.9, i)
     }
     t.waterways++
@@ -131,6 +134,13 @@ export function shore(w, t, x0, z0, grass, rock) {
       if (x < x0 || x >= x0 + 80) continue
       const z = side * 14
       ferry(t, m, x, side * 10.4, side, sign === side ? 1 : 0)
+      if (a === -88 && side === sign) {
+        w.lantern(t, x + sign * 4, 1.72, z, true)
+        b.prop('oakCask', x - sign * 2.5, 1.19, z, 1.6)
+        b.prop('pail', x - sign * 1.9, 1.19, z - 0.4, 1.4)
+        b.item(pennant, m.indigo, x + sign * 3.4, 3.5, z, 1.15, 2.36, 0.7)
+        b.item(pole, m.dark, x + sign * 4, 2.9, z, 0.105, 4.49, 0.105)
+      }
       for (let i = -10; i <= 10; i++) b.item(beam, m.timber, x + i * 0.48, 1.1, z, 0.46, 0.18, 3.82)
       for (const s of [-1, 1]) {
         b.item(pole, m.dark, x + 4 * s, 0, z, 0.29, 4, 0.29)

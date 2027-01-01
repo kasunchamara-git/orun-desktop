@@ -2,6 +2,13 @@
 
 This build was exercised on Linux in Chromium with WebGL2 software rendering. The browser test harness inspected actual WebGL output, console messages and network responses. Hardware frame rate, controller support, mobile devices and external hosting were outside the test scope. Play with mouse and keyboard.
 
+## Heron Cut 0.11
+
+- `npm run build` verified 196 local dependencies. The core build contained 217 public files totalling 174.8 MiB. The local server at `http://127.0.0.1:5173/` returned HTTP 200 for the index, main and precinct modules, asset manifest and mossy rock model.
+- `npm test` sampled both approaches to Heron Cut and the seven additional witness paths at intervals up to 20 cm. It checked both ferry stops, the eight district records, all eight ending conditions, the calendar limit, keeper rewards and combat bonuses. The regression pass covered ten goals, 100 site plans, 100 climbable ridges, 40 landings, 24 underground corridor walks and 81 guided walks.
+- `npm run test:browser` passed 281 checks in Chromium 141 with SwiftShader, including the return from the Rainworks, witness interactions, weapon drops, persistent clears and free passage. The WebGL2 draw check passed and the harness saw no browser errors or failed HTTP responses. A separate click test captured the mouse, opened the map from the keyboard and recaptured the mouse on return.
+- The [field guide](Design/Heron-Cut.md) shows captured scenes from the core game. The checks use controlled game time and position the player at test sites. They do not establish play duration or hardware performance. The optional 10.94 GiB paving bank was outside this run.
+
 ## The Rainworks 0.10
 
 - The core build verified 161 local dependencies and measured 128.4 MiB across 180 public files. The optional HD paving bank was not installed for these tests.

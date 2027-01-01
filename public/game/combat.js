@@ -1,3 +1,4 @@
+import { school, technique as schoolHit, legacies } from './covenants.js'
 import { offerReed, link, stepLink } from './links.js'
 import { locomotion, aim, technique, advance } from './footwork.js'
 import { edge, utilities } from './edges.js'
@@ -116,6 +117,7 @@ export class Combat {
     this.infusion = 0
     this.downed = false
     this.cutscene = 0
+    this.hero.variants = this.j.data.variants
     this.hero.equip(this.j.data.weapon, this.j.data.levels[this.j.data.weapon])
     this.hero.play('Sword_Idle')
   }
@@ -125,7 +127,9 @@ export class Combat {
   rest() {
     this.guard = this.maxGuard
     this.sparks = 6
-    this.meds = [!this.game.trial && this.j.data.passages.loom === 4 ? 4 : 3, 3]
+    this.meds = this.j.data.medicines.map((v) =>
+      !v && !this.game.trial && this.j.data.passages.loom === 4 ? 4 : 3,
+    )
   }
   charm(i) {
     return this.j.data.charms.includes(i)
@@ -151,6 +155,7 @@ export class Combat {
     const i = this.j.data.weapon
     const w = stats(i, this.j.data.levels[i])
     w.break *= 1 + 0.1 * this.j.data.nodes[i]
+    if (this.j.data.variants.includes(i)) w.name = legacies[i][0]
     return w
   }
   get window() {
@@ -176,14 +181,17 @@ export class Combat {
     this.game.note(s, ms)
   }
   spawn(rec, trial = 0) {
-    const archer = rec.archer || (!rec.story && rec.type === 'swift' && rec.id % 3 === 0)
+    const archer =
+      rec.archer || (rec.district == null && !rec.story && rec.type === 'swift' && rec.id % 3 === 0)
     const t = { ...types[rec.type] },
       factor = [0.76, 1, 1.22][this.j.data.difficulty]
     if (archer) t.range = 13
     if (rec.story && [2, 3, 8].includes(rec.id)) t.approach = 7
     const p = rec.pos
     const e = new Actor(this.game.scene, this.game.assets, rec.model, p, t.scale + (rec.story ? 0.055 : 0))
-    const boost = (rec.story ? 1.43 + rec.id * 0.123 : rec.side !== undefined ? 1.25 : 1) * (1 + trial * 0.15)
+    const boost =
+      (rec.story ? 1.43 + rec.id * 0.123 : rec.district != null ? 1.47 : rec.side !== undefined ? 1.25 : 1) *
+      (1 + trial * 0.15)
     Object.assign(e, {
       rec,
       archer,
@@ -207,7 +215,7 @@ export class Combat {
     if (archer) e.rec.name = 'Bell archer'
     e.hp = e.hpMax
     e.guard = e.maxGuard
-    e.equip(t.weapon, rec.story ? 2 : 0)
+    e.equip(rec.district != null ? rec.weapon : t.weapon, rec.story ? 2 : 0)
     if (rec.type === 'beast') e.weapons.forEach((s) => (s.visible = false))
     e.facing = rec.story ? angle(e.pos, this.hero.pos) : Math.PI
     this.live.push(e)
@@ -224,15 +232,16 @@ export class Combat {
       return true
     })
     if (this.game.trial) return
-    for (const rec of this.j.enemies) {
-      if (
-        (rec.story && rec.id !== this.j.seal) ||
-        this.j.data.kills.includes(rec.id) ||
-        dist(rec.pos, p) > 47
-      )
-        continue
-      if (!this.live.some((e) => e.rec === rec)) this.spawn(rec)
-    }
+    for (const list of [this.j.enemies, this.j.wardens])
+      for (const rec of list) {
+        if (
+          (rec.story && rec.id !== this.j.seal) ||
+          this.j.data.kills.includes(rec.id) ||
+          dist(rec.pos, p) > 47
+        )
+          continue
+        if (!this.live.some((e) => e.rec === rec)) this.spawn(rec)
+      }
     for (const q of this.j.quests) {
       if (q.type === 'chest' || this.j.data.missions.includes(q.id) || dist(q.pos, p) > 13) continue
       if (this.live.some((e) => e.rec.side === q.id)) continue
@@ -247,7 +256,10 @@ export class Combat {
         2300,
       )
       for (let k = 0; k < (q.type === 'ambush' ? (wave === 2 ? 3 : 2) : 1); k++) {
+        const band = q.id + '/' + wave + '/' + k
+        if (this.j.data.cleared.includes(band)) continue
         const rec = {
+          band,
           side: q.id,
           pos: q.pos.clone(),
           name: q.name,
@@ -299,7 +311,7 @@ export class Combat {
     }
     this.j.save()
     this.game.sound.fx('brush')
-    this.note(weapons[i].name, 980)
+    this.note(this.weapon.name, 980)
     if (link) this.request('switch')
   }
   defend(down, shift) {
@@ -690,18 +702,20 @@ export class Combat {
         (a.enhanced ? (a.kind === 'switch' ? 1.45 : 2.2) : 1) *
         (a.step === 3 ? 1.43 : 1) *
         (a.bonus ? (i === 0 ? 1.91 : 1.46) : 1)
+      const { extra, pressure, scale } = schoolHit(this, e, a)
       const flame = this.infusion > 0
       const power =
         (burst ? [3.7, 5.3, 3.35, 3.85][i] : heavy ? 1.45 : 1) * w.damage * bonus + (flame ? 11 * w.magic : 0)
       this.damage(
         e,
-        power / cuts,
-        (w.break *
-          (a.kind === 'switch' && this.charm(2) ? 1.25 : 1) *
-          (a.kind === 'perfect' ? 2 : 1) *
-          (burst ? 2.7 : heavy ? 2.38 : 1) *
-          bonus) /
-          cuts,
+        (power * scale) / cuts + extra,
+        pressure +
+          (w.break *
+            (a.kind === 'switch' && this.charm(2) ? 1.25 : 1) *
+            (a.kind === 'perfect' ? 2 : 1) *
+            (burst ? 2.7 : heavy ? 2.38 : 1) *
+            bonus) /
+            cuts,
         flame ? 0xff7332 : w.color,
         (heavy || burst || a.step === 3) && a.beat === cuts - 1,
       )
@@ -759,6 +773,7 @@ export class Combat {
       this.protect = 0
       this.counter = 0.83
       this.fx.burst(p, 0xffb251, 65, 0.85)
+      if (school(this.j.data) === 2) this.essence = Math.min(100, this.essence + 8)
       this.parries = this.parryTime > 0 ? this.parries + 1 : 1
       this.parryTime = 1.25
       this.pulse = 0.18
@@ -867,7 +882,8 @@ export class Combat {
     }
     if (!e.alert) {
       const c = e.rec.pos.clone()
-      if (!e.rec.story && e.rec.side === undefined) c.z += Math.sin(this.elapsed * 0.76 + e.rec.id) * 4.27
+      if (e.rec.district == null && !e.rec.story && e.rec.side === undefined)
+        c.z += Math.sin(this.elapsed * 0.76 + e.rec.id) * 4.27
       if (dist(c, e.pos) > 0.46) {
         e.facing = angle(e.pos, c)
         this.world.move(e.pos, dir(e.facing).multiplyScalar(dt * 1.5))
