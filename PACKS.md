@@ -1,4 +1,4 @@
-# Desktop 0.7 · local content guide
+# Desktop 0.12 · local content guide
 
 ## Start
 
@@ -11,14 +11,14 @@ npm test
 npm start
 ```
 
-Visit http://127.0.0.1:5173/ in Chrome or Edge. To try the optional Electron development shell, stop the browser server with Ctrl+C first. The shell uses the same port, a separate browser profile and sandboxed renderer.
+Visit http://127.0.0.1:5173/ in Chrome or Edge. The optional Electron development shell uses port 51731, a separate profile and a sandboxed renderer. The browser preview can stay open.
 
 ```bat
-npm install --no-save --package-lock=false electron
+npm install --no-save --package-lock=false electron@45.8.3
 npm run desktop
 ```
 
-There is no packaged installer. The developer browser checks use Playwright Core as described in README.md.
+Run `npm run setup` to build a Windows x64 installer without installing Electron into your checkout. See [Windows packaging](Design/Rain-School.md#windows-packaging). The developer browser checks use Playwright Core as described in README.md.
 
 ## Regional packs
 

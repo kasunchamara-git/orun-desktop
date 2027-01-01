@@ -1,3 +1,4 @@
+import { RiverMirror } from './water.js'
 import { districtAt, witnessPrompt, readWitness, legacies, elapse, ferryStops } from './covenants.js'
 import { start as trailHead, inPass } from './hollow.js'
 import { Undercity } from './undercity.js'
@@ -26,12 +27,14 @@ class Game {
     this.sound = new Sound()
     this.display = display
     this.display.scene.environment = a.sky
+    display.sky.material.uniforms.overcast.value = a.sky
     this.scene = this.display.scene
     this.cam = this.display.cam
     this.pr = new Province(a)
     this.j = new Journey(this.pr)
     this.surfaces = surfaces(a)
     this.world = new World(this.scene, a, this.surfaces, this.pr, this.j)
+    this.mirror = new RiverMirror(this.world)
     this.hero = new Actor(this.scene, a, 'Kesara', this.j.shrines[0])
     this.j.player = this.hero.pos
     this.contacts = this.pr.data.contacts.map((q, i) => ({
@@ -629,6 +632,7 @@ class Game {
       this.world.light(this.hero.pos, this.time)
       this.fx.sense(this.combat, this.cam)
       this.world.cull(this.cam)
+      this.mirror.update(this.display, this.hero.pos)
       this.fx.tick(dt, this.hero, !this.menu && this.combat.swinging, this.combat.infusion > 0)
     }
     this.calibrator?.draw(dt)
@@ -642,6 +646,7 @@ class Game {
     this.disposed = true
     this.passages.reset()
     this.stonework.clear()
+    this.mirror.dispose()
     this.streamer.dispose()
     closeCodecs()
     this.calibrator?.dispose()

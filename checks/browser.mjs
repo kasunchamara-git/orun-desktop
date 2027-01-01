@@ -84,6 +84,18 @@ try {
   await p.evaluate(async () => {
     const g = await (await import('./game/main.js')).ready
     g.cfg.scale = 54
+    g.resetAt(g.pr.point(0, 4701))
+    g.cfg.wet = 2
+    g.apply()
+    g.frame(0.04)
+    const wet = g.world.m.current.uniforms
+    const canReflect = g.display.r.extensions.has('EXT_color_buffer_float')
+    if (canReflect && (!wet.lake.value || wet.live.value < 0.9)) throw Error('Missing brook reflection')
+    g.cfg.wet = 0
+    g.mirror.update(g.display, g.hero.pos)
+    if (wet.live.value !== 0) throw Error('Reflection survived low quality')
+    g.cfg.wet = 2
+    g.resetAt(g.j.shrines[0])
     g.apply()
     g.sound.unlock()
     g.combat.request('infuse')

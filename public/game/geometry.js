@@ -70,12 +70,16 @@ export const peak = surface(
   (u, v) => {
     const theta = u * Math.PI * 2
     const r =
-      (1 - v ** 1.9) *
+      (1 - v ** 3.15) ** 0.6 *
       (0.47 +
         0.079 * Math.cos(7 * theta + v * 3) +
         0.046 * Math.sin(5 * theta + v * 2) +
         0.06 * Math.sin(2 * theta + 4 * v))
-    return [r * Math.cos(theta) + v * v * 0.16, v - 0.033 * Math.sin(83 * v) * r, r * Math.sin(theta)]
+    return [
+      r * Math.cos(theta) + v * v * 0.16,
+      v + r * (0.09 * Math.sin(theta * 3 + 6 * v) - 0.056 * Math.sin(83 * v)),
+      r * Math.sin(theta),
+    ]
   },
   8,
   10,

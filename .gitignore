@@ -14,3 +14,7 @@ public/assets/packs/*/*
 public/assets/custom/*
 !public/assets/custom/manifest.json
 public/assets/stonework/
+
+# Verified build tool archives, Windows runtime and generated installers
+.build-cache/
+release/

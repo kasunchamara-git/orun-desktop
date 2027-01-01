@@ -1,3 +1,4 @@
+import { learned, dewCapacity, onFinish, onDefense } from './discipline.js'
 import { school, technique as schoolHit, legacies } from './covenants.js'
 import { offerReed, link, stepLink } from './links.js'
 import { locomotion, aim, technique, advance } from './footwork.js'
@@ -99,6 +100,10 @@ export class Combat {
       eyeCd: 0,
       tonic: 0,
       glint: 0,
+      pursuit: 0,
+      freeEdge: 0,
+      queuedGuard: 0,
+      guardHeld: false,
       chain: 0,
       chainTarget: null,
       hazards: [],
@@ -121,15 +126,16 @@ export class Combat {
     this.hero.equip(this.j.data.weapon, this.j.data.levels[this.j.data.weapon])
     this.hero.play('Sword_Idle')
   }
+  get refillDuration() {
+    return learned(this, 'relay') ? 3 : 4.5
+  }
   get maxGuard() {
     return 100 + this.j.data.capacity * 10
   }
   rest() {
     this.guard = this.maxGuard
     this.sparks = 6
-    this.meds = this.j.data.medicines.map((v) =>
-      !v && !this.game.trial && this.j.data.passages.loom === 4 ? 4 : 3,
-    )
+    this.meds = this.j.data.medicines.map((v) => (v ? 3 : dewCapacity(this)))
   }
   charm(i) {
     return this.j.data.charms.includes(i)
@@ -307,7 +313,7 @@ export class Combat {
     this.hero.equip(i, this.j.data.levels[i])
     if (this.switchCd <= 0) {
       this.guard = this.maxGuard
-      this.switchCd = 4.5
+      this.switchCd = this.refillDuration
     }
     this.j.save()
     this.game.sound.fx('brush')
@@ -316,6 +322,7 @@ export class Combat {
   }
   defend(down, shift) {
     if (!down) {
+      this.guardHeld = false
       this.rmb = false
       this.shield = false
       return
@@ -336,12 +343,20 @@ export class Combat {
       return
     }
     if (this.move?.kind === 'swift' || (this.move?.kind === 'reed' && this.recovering)) {
+      if (!learned(this, 'weft') || !this.move.rewarded) this.combo = 0
       this.move = null
-      this.combo = 0
       this.heavyWindow = 0
       this.buffer = null
     }
-    if (this.move) return
+    if (this.move) {
+      // Timestamp late guard taps against the original press, never extending the parry.
+      if (this.move.strike && this.move.length - this.move.time < this.window) {
+        this.queuedGuard = this.window
+        this.guardHeld = true
+        this.buffer = null
+      }
+      return
+    }
     this.rmb = true
     this.protect = this.window
     this.hold = 0
@@ -367,7 +382,23 @@ export class Combat {
       this.finisher(next, true)
       return
     }
-    if (this.cutscene > 0 || this.stun > 0) return
+    if (this.cutscene > 0) return
+    if (this.stun > 0) {
+      if (
+        !['dew', 'lotus'].includes(action) ||
+        !learned(this, 'resolve') ||
+        !this.meds[Number(action === 'lotus')]
+      )
+        return
+      this.stun = 0
+      this.inv = Math.max(0.22, this.inv)
+      return utilities(this, action)
+    }
+    if (action === 'swift' && this.move?.kind === 'dodge' && this.move.time >= 0.2 && learned(this, 'weft')) {
+      this.move = null
+      this.buffer = null
+      this.inv = 0
+    }
     if (action.startsWith('swap')) return this.switchWeapon(+action.at(-1))
     if (action === 'crouch' && this.game.input.down.has('step') && !this.engaged && !this.move)
       action = 'slide'
@@ -450,38 +481,49 @@ export class Combat {
     this.combo = action === 'swift' ? (step + 1) % 4 : 0
     this.comboTime = 0.91
     const enhanced = ['switch', 'perfect', 'draw'].includes(action)
-    const length = enhanced
-      ? 0.29
-      : burst
-        ? 0.685
-        : heavy
-          ? w.interval * 1.37
-          : w.interval * (step === 3 ? 1.24 : 1)
-    const candidate = aim(this, 3.500001)
+    const candidate = aim(this, action === 'swift' && this.pursuit > 0 ? 9 : 3.500001)
+    const chase = candidate && dist(this.hero.pos, candidate.pos) > 3.500001
+    if (chase) {
+      this.pursuit = 0
+      this.fx.ghost(this.hero)
+      this.note('CHASE THE WAKE', 620)
+    }
+    const length = chase
+      ? 0.48
+      : enhanced
+        ? 0.29
+        : burst
+          ? 0.685
+          : heavy
+            ? w.interval * 1.37
+            : w.interval * (step === 3 ? 1.24 : 1)
     const heading = candidate
       ? angle(this.hero.pos, candidate.pos)
       : this.lock
         ? angle(this.hero.pos, this.lock.pos)
         : this.game.yaw
-    const clip = enhanced
-      ? action === 'switch'
-        ? w.clips[2]
-        : 'Sword_Dash'
-      : burst
-        ? ['Sword_Regular_C', 'Sword_Regular_Combo', 'Sword_Heavy_Combo', 'Sword_Attack'][i]
-        : heavy
-          ? step
-            ? 'Sword_Attack'
-            : 'Sword_Regular_C'
-          : w.clips[step]
-    this.hero.swing(clip, w.speed, length * 0.425)
+    const clip = chase
+      ? 'Sword_Dash'
+      : enhanced
+        ? action === 'switch'
+          ? w.clips[2]
+          : 'Sword_Dash'
+        : burst
+          ? ['Sword_Regular_C', 'Sword_Regular_Combo', 'Sword_Heavy_Combo', 'Sword_Attack'][i]
+          : heavy
+            ? step
+              ? 'Sword_Attack'
+              : 'Sword_Regular_C'
+            : w.clips[step]
+    this.hero.swing(clip, w.speed, length * (chase ? 0.57 : 0.425))
     this.move = {
       kind: action,
       enhanced,
       tier: this.j.data.levels[i],
       time: 0,
       length,
-      begin: length * 0.29,
+      warpTime: chase ? 0.255 : 0.12,
+      begin: length * (chase ? 0.46 : 0.29),
       end: length * 0.688,
       strike: true,
       hit: new Set(),
@@ -598,6 +640,7 @@ export class Combat {
     this.fx.burst(e.pos, color, heavy ? 53 : 19, heavy ? 0.79 : 0.34)
     this.game.sound.fx('impact', e.pos)
     if (heavy) this.stop(58)
+    if ((e.hp === 0 || (!e.guard && e.state !== 'broken')) && learned(this, 'pursuit')) this.pursuit = 1.8
     if (e.hp === 0) {
       e.dead = true
       e.timer = 1.3
@@ -670,13 +713,14 @@ export class Combat {
         a.landed = true
         this.guard = this.maxGuard
         this.sparks = Math.min(6, this.sparks + 1)
+        onFinish(this)
         this.stop(65)
         if (this.queuedChain) this.request('special')
         continue
       }
       if (!inside(e.pos)) continue
       a.hit.add(e)
-      if (heavy || burst) e.armored = false
+      if (heavy || burst || (a.kind === 'switch' && learned(this, 'split'))) e.armored = false
       else if (e.armored && Math.abs(delta(angle(e.pos, p) - e.facing)) < 1.4) {
         this.game.sound.fx('clang', e.pos)
         this.damage(e, 0, 5, w.color)
@@ -765,6 +809,7 @@ export class Combat {
       return
     }
     if (dodge) {
+      onDefense(this, false)
       this.ghost(e)
       return
     }
@@ -776,6 +821,7 @@ export class Combat {
       if (school(this.j.data) === 2) this.essence = Math.min(100, this.essence + 8)
       this.parries = this.parryTime > 0 ? this.parries + 1 : 1
       this.parryTime = 1.25
+      onDefense(this, true)
       this.pulse = 0.18
       this.game.sound.fx('clang', e.pos, this.parries)
       this.fx.burst(p, 0xffd89a, Math.min(45, this.parries * 11), 0.35)
@@ -811,6 +857,7 @@ export class Combat {
       return
     }
     this.reed = this.vault = 0
+    this.queuedGuard = 0
     this.stun = 0.28
     this.inv = 0.53
     this.move = null
@@ -994,6 +1041,9 @@ export class Combat {
     if ((this.streakTime -= dt) <= 0) this.streak = 0
     for (const k of [
       'glint',
+      'pursuit',
+      'freeEdge',
+      'queuedGuard',
       'eye',
       'eyeCd',
       'tonic',
@@ -1062,14 +1112,24 @@ export class Combat {
         h.facing = a.turnFrom + delta(a.heading - a.turnFrom) * f * f * (3 - 2 * f)
       }
       if (a.dest) h.pos.lerpVectors(a.from, a.dest, Math.min(1, a.time / 0.3))
-      if (a.warp && !a.warp.dead && prev < 0.12) {
+      const warpTime = a.warpTime ?? 0.12
+      if (
+        a.warp &&
+        !a.warp.dead &&
+        prev < warpTime &&
+        Math.abs(a.from.y - a.warp.pos.y) < 2.5 &&
+        this.world.sight(h.pos, a.warp.pos)
+      ) {
         const v = a.warp.pos.clone().sub(a.from)
         v.y = 0
         const d = v.length(),
-          u = clamp(a.time / 0.12, 0, 1)
+          u = clamp(a.time / warpTime, 0, 1)
         const desired = a.from
           .clone()
-          .addScaledVector(v.normalize(), Math.max(0, d - 1.4) * u * u * (3 - 2 * u))
+          .addScaledVector(
+            v.normalize(),
+            clamp(d - 1.4, 0, warpTime > 0.12 ? 7.6 : 2.1) * u * u * (3 - 2 * u),
+          )
         this.world.move(h.pos, desired.sub(h.pos))
       }
       if (a.kind === 'dodge')
@@ -1111,6 +1171,14 @@ export class Combat {
       }
       if (a.time >= a.length) {
         this.move = null
+        if (this.queuedGuard > 0) {
+          this.rmb = this.guardHeld
+          this.hold = 0
+          this.protect = this.queuedGuard
+          this.queuedGuard = 0
+          this.buffer = null
+          this.hero.play('Sword_Block', 1.49, true, true)
+        }
         if (this.pendingWeapon != null) this.switchWeapon(this.pendingWeapon)
         if (this.buffer && !(this.buffer.action === 'dodge' && this.dodgeCd)) {
           const b = this.buffer

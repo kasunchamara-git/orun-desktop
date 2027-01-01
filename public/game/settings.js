@@ -25,6 +25,7 @@ export const defaultKeys = {
   interact: 'KeyG',
   journal: 'KeyN',
   arsenal: 'KeyI',
+  skills: 'Digit6',
   map: 'KeyM',
   wind: 'KeyT',
   pause: 'Escape',
@@ -71,6 +72,7 @@ export const controls = [
   'Interact',
   'Journal',
   'Arsenal',
+  'Skills',
   'Map',
   'Windstep',
   'Pause',
@@ -378,7 +380,8 @@ export class Input {
     if (g.menu) {
       if (
         !e.repeat &&
-        ({ journal: 'Journal', map: 'Map', arsenal: 'Arsenal' }[id] === g.menu || id === 'pause')
+        ({ journal: 'Journal', map: 'Map', arsenal: 'Arsenal', skills: 'Skills' }[id] === g.menu ||
+          id === 'pause')
       )
         g.resume()
       return
@@ -427,6 +430,9 @@ export class Input {
         break
       case 'journal':
         g.open('Journal')
+        break
+      case 'skills':
+        g.open('Skills')
         break
       case 'arsenal':
         g.open('Arsenal')

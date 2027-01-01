@@ -2,6 +2,14 @@
 
 This build was exercised on Linux in Chromium with WebGL2 software rendering. The browser test harness inspected actual WebGL output, console messages and network responses. Hardware frame rate, controller support, mobile devices and external hosting were outside the test scope. Play with mouse and keyboard.
 
+## Rain School 0.12
+
+- `npm run build` verified 208 local dependencies and 229 public files totalling 189.0 MiB.
+- `npm test` passed the 100 ridge and site checks, ten story approaches, underground paths, landings, eight witness routes, endings and the three new training branches. Free tuition, refund behavior and exclusion from trial combat passed.
+- `npm run test:browser` passed 317 assertions in Chromium with WebGL2 and SwiftShader. These included key 6, purchases, persistence, prerequisite and duplicate rejection, guarding after contact, the remaining parry window after a committed swing, pursuit, reversal, armour, medicine charges, a third parry, the free Edge, execution rewards and exact refunds at a lit bell. Separate GPU checks covered near-water reflection quality and fallback, region cleanup, surface rendering, the Rainworks and the return to the surface. No console errors or failed HTTP requests were observed.
+- `npm run setup` cross-compiled the Windows x64 standard installer with Electron 45.8.3 and NSIS 3.11 on Linux. The test executable was 309,890,730 bytes. The archive test and SHA-256 check passed. After extraction, the complete public tree, desktop entry point and server matched the source files byte for byte. Node served the extracted copy on 51731 alongside the web build on 5173. Both returned the index, scripts, manifest and model, and both returned HTTP 206 with the correct 48-byte terrain range.
+- The Windows interface, GPU performance on a gaming PC, real-time fight balance and optional HD installer still need device testing. The installer is unsigned. See [Rain School](Design/Rain-School.md) for the commands and captured game views.
+
 ## Heron Cut 0.11
 
 - `npm run build` verified 196 local dependencies. The core build contained 217 public files totalling 174.8 MiB. The local server at `http://127.0.0.1:5173/` returned HTTP 200 for the index, main and precinct modules, asset manifest and mossy rock model.

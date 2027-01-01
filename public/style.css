@@ -962,8 +962,125 @@ kbd {
   border-bottom: 1px solid #96765066;
   margin: 0 0 16px;
 }
-.regioninfo h3, .regioninfo p { margin: 6px 0 }
-.inklog { margin: 20px 0 28px }
-.inklog .grid { margin: 14px 0; row-gap: 8px }
-.inklog summary { cursor: pointer; color: #e5c792; padding: 9px 0 }
-.inklog p { margin: 8px 0 14px }
+.regioninfo h3,
+.regioninfo p {
+  margin: 6px 0;
+}
+.inklog {
+  margin: 20px 0 28px;
+}
+.inklog .grid {
+  margin: 14px 0;
+  row-gap: 8px;
+}
+.inklog summary {
+  cursor: pointer;
+  color: #e5c792;
+  padding: 9px 0;
+}
+.inklog p {
+  margin: 8px 0 14px;
+}
+
+/* Rain School. Keep the three paths aligned for comparing the next unlock. */
+#schoolCue {
+  font:
+    500 13px Mono,
+    monospace;
+  letter-spacing: 0.08em;
+  color: #ace1d8;
+  margin-top: 7px;
+}
+.tuition {
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 14px;
+}
+.tuition strong,
+.disciplines b {
+  color: var(--gold);
+}
+.tuition p {
+  margin: 4px 0;
+}
+.tuition button {
+  flex-shrink: 0;
+}
+.disciplines {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.disciplines section {
+  border-top: 2px solid #955340;
+  background: linear-gradient(#925a3420, transparent);
+  display: grid;
+  grid-template-rows: auto auto repeat(4, 1fr);
+}
+.disciplines section:nth-child(2) {
+  border-color: #629a93;
+  background: linear-gradient(#47656144, transparent);
+}
+.disciplines section:last-child {
+  border-color: #ad905e;
+}
+.disciplines h3 {
+  margin: 8px 12px 0;
+  font-size: 28px;
+}
+.disciplines small {
+  margin: 0 12px 10px;
+  color: #c1b7a2;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+.disciplines button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  align-content: start;
+  padding: 12px;
+  margin: 0;
+  border-width: 1px 0 0;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+}
+.disciplines button:disabled {
+  opacity: 1;
+  color: #cec4af;
+}
+.disciplines button.learned {
+  background: #40706544;
+  color: #9dd8cb;
+  box-shadow: inset 2px 0 #73bcae;
+}
+.disciplines button.sealed b {
+  color: #aea392;
+}
+.disciplines span {
+  font-weight: 600;
+  font-size: 17px;
+}
+.disciplines b {
+  font:
+    500 11px Mono,
+    monospace;
+  align-self: center;
+  text-transform: uppercase;
+}
+.disciplines em {
+  grid-column: 1/-1;
+  font:
+    normal 15px/1.32 Arial,
+    sans-serif;
+  margin-top: 5px;
+  color: #d6cfc2;
+}
+@media (max-width: 900px) {
+  .disciplines {
+    grid-template-columns: 1fr;
+  }
+}

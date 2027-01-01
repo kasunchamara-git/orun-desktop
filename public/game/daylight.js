@@ -5,11 +5,11 @@ export function daylight(horizon) {
   const m = new T.ShaderMaterial({
     depthWrite: false,
     side: T.BackSide,
-    uniforms: { haze: { value: horizon }, clock: { value: 0 } },
+    uniforms: { overcast: { value: null }, haze: { value: horizon }, clock: { value: 0 } },
     vertexShader:
       'varying vec3 v; void main(){ v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `
-    varying vec3 v; uniform vec3 haze; uniform float clock;
+    varying vec3 v; uniform sampler2D overcast;uniform vec3 haze; uniform float clock;
     float hash(vec2 p){return fract(sin(dot(p,vec2(114.7,311.1)))*43758.5453);}
     float noise(vec2 p){
       vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -21,7 +21,11 @@ export function daylight(horizon) {
       float n=.53*noise(p)+.27*noise(2.3*p)+.135*noise(p*5.)+.065*noise(p*12.);
       float light=max(0.,dot(d,normalize(vec3(-21.,29.,-13.))));
       vec3 sky=mix(haze*1.29,haze*.58,max(0.,d.y));
-      sky=mix(sky,vec3(.7,.76,.78),smoothstep(.37,.9,n));
+      vec2 uv=vec2(.5+atan(d.z,d.x)*.159155,.5+asin(clamp(d.y,0.,1.))*.31831);
+      vec3 clouds=texture2D(overcast,uv).rgb;
+      float lum=dot(clouds,vec3(.25,.6,.15));
+      sky=mix(sky,vec3(.69,.79,.87)*clamp(lum*1.6,.25,2.7),.73);
+      sky+=.18*smoothstep(.32,.82,n);
       sky+=vec3(1.35,1.1,.73)*(pow(light,16.)*.45+pow(light,220.)*.48);
       gl_FragColor=vec4(mix(haze,sky,smoothstep(-.05,.55,d.y)),1.);
     }`,

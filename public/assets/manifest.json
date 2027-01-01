@@ -101,7 +101,8 @@
     },
     "tussock": {
       "file": "models/grass_medium_01.glb",
-      "scale": 1
+      "scale": 1,
+      "mask": "models/grass_medium_01_Alpha.jpg"
     },
     "oakCask": {
       "file": "models/wooden_barrels_01.glb",
@@ -121,6 +122,28 @@
     },
     "splinters": {
       "file": "models/bark_debris_01.glb",
+      "scale": 1
+    },
+    "shale": {
+      "file": "models/coastal_cliff_02.glb",
+      "scale": 1
+    },
+    "gravel": {
+      "file": "models/rock_09.glb",
+      "scale": 1
+    },
+    "hemlock": {
+      "file": "models/pine_sapling_medium.glb",
+      "scale": 1,
+      "mask": "models/pine_sapling_medium_twig_alpha.jpg"
+    },
+    "nettle": {
+      "file": "models/nettle_plant.glb",
+      "scale": 1,
+      "mask": "models/nettle_plant_Alpha.jpg"
+    },
+    "runner": {
+      "file": "models/pine_roots.glb",
       "scale": 1
     }
   },

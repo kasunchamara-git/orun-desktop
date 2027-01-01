@@ -3,7 +3,8 @@ import { V, rng, add } from './core.js'
 import { rainTime } from './assets.js'
 import { surface, timberGeo as beam, pole, band, pennant, petal } from './geometry.js'
 import { frame, lantern } from './quarters.js'
-import { planks } from './hollow.js'
+import { embankment, watchhouse } from './banks.js'
+import { planks, bankAt } from './hollow.js'
 
 export function fallWater() {
   return new T.ShaderMaterial({
@@ -20,14 +21,22 @@ export function fallWater() {
      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
    }
    void main(){
+    // Accelerate the wide sheet into braided, aerated jets and suspended spray.
     vec2 uv=st;
-    float air=noise(vec2(uv.x*5.,uv.y*4.-time*.82));
-    float v=uv.y*(2.-uv.y*.62)-time*.81;
-    float jet=noise(vec2(uv.x*35.+air,v*6.))*.54+noise(vec2(uv.x*71.,v*8.))*.29+.3*air;
-    float fade=smoothstep(.0,.19,min(uv.x,1.-uv.x));
-    float spray=smoothstep(.7,1.,uv.y)*air;
-    float a=clamp(.1+jet*jet+spray,0.,.87);
-    gl_FragColor=vec4(mix(vec3(.095,.19,.18),vec3(.69,.78,.78),jet+spray),a*fade);
+    float v=sqrt(.11+uv.y)*1.9-time*.78;
+    float eddy=noise(vec2(uv.x*5.7,v*4.5));
+    float x=uv.x+.045*(eddy-.5)*(.5+uv.y)+.023*sin(uv.y*4.+uv.x*8.);
+    float veil=noise(vec2(9.*x,v*2.8));
+    float roll=noise(vec2(29.*x,v*10.+veil));
+    float air=noise(vec2(108.*x+1.6*roll,v*44.));
+    float jet=veil*.32+roll*.27+.25*air+.23*eddy;
+    float fade=smoothstep(.0,.158,min(x,1.-x));
+    float spray=smoothstep(.68,1.,uv.y)*(.25+air*.45+eddy*.31);
+    float strand=noise(vec2(x*197.+3.*eddy,v*11.));
+    float density=clamp((jet-.16)*1.42+spray+.17*strand,0.,1.);
+    vec3 water=mix(vec3(.027,.091,.085),vec3(.49,.62,.62),density*density);
+    float mist=smoothstep(.78,1.,uv.y)*smoothstep(.14,.64,noise(vec2(x*11.+time*.72,uv.y*23.+time*2.)));
+    gl_FragColor=vec4(water+vec3(.09,.115,.125)*mist,(.1+.84*density)*fade);
    }`,
   })
 }
@@ -35,9 +44,9 @@ export function fallWater() {
 function fall(w, t) {
   const y = 92.18
   const geo = surface(26, 16, (u, v) => [
-    -14.24 + 1.25 * v + 0.16 * Math.sin(12 * u + 3 * v),
+    -13.69 + 1.06 * v + 0.16 * Math.sin(12 * u + 3 * v),
     y + 13.6 * (1 - v),
-    4690 + (u - 0.5) * (5.8 + v * 1.3),
+    4690 + (u - 0.5) * (6.4 + v * 1.58),
   ])
   add(t.root, geo, w.m.cascades)
   for (let j = -1; j <= 1; j++) {
@@ -55,11 +64,11 @@ function fall(w, t) {
     add(t.root, face, w.m.wall)
     t.ground.push(face)
   }
-  const pool = surface(12, 48, (u, v) => [
-    -14.8 + 33 * u,
-    y + 0.009 * Math.sin(29 * u + v * 4),
-    4690 + 10.8 * (v - 0.5),
-  ])
+  const pool = surface(10, 98, (u, v) => {
+    const x = -14.8 + 33 * u,
+      [mid, r] = bankAt(x)
+    return [x, y, mid + 2 * (r + 0.65) * (v - 0.5)]
+  })
   add(t.root, pool, w.m.current)
   t.ground.push(geo, pool)
 }
@@ -123,6 +132,7 @@ export function cutPass(w, t, within) {
     b = t.b,
     r = rng(88027)
   const y = (x, z) => w.province.ground(x, z)
+  embankment(w, t, within)
   if (within(0, 4690)) {
     fall(w, t)
     span(w, t)
@@ -130,7 +140,7 @@ export function cutPass(w, t, within) {
       for (let i = -4; i <= 4; i++) {
         const x = s * (4.3 + (i + 4) * 1.35),
           z = 4690 + Math.sin(i * 7) * 3.7
-        b.prop('mossRock', x, 92.06 - 0.44 * r(), z, 0.55 + 0.89 * r(), i)
+        b.prop(i % 2 ? 'mossRock' : 'boulder', x, 91.78 - 0.44 * r(), z, 0.55 + 0.89 * r(), i)
       }
     }
   }
@@ -141,15 +151,21 @@ export function cutPass(w, t, within) {
       b.prop('cliff', -22.1, 91.83, 4690 + i * 6, 4.76 + 0.43 * Math.cos(i), 1.54)
       b.prop('crag', -21.9, 91, 4689 + i * 5, 2.5, 1.5)
     }
-    for (let s of [-1, 1]) {
-      b.prop('mossRock', -11, 94, 4690 + s * 5.5, 2.28, 0.02)
-      b.prop('crag', -12.6, 92, 4690 + s * 5.12, 1.49, 1.57)
-      t.solid.push({ x: -12.1, z: 4690 + s * 5.63, r: 2.32 })
-    }
-    for (let j = -1; j <= 1; j++) b.prop('mossRock', -17.9, 101.2, 4690 + j * 5, 4.11, 0.05)
+    b.prop('shale', -18.9, 96.15, 4690, 1.04, 1.57)
     for (const s of [-1, 1]) {
-      b.prop('mossRock', -12, 97.49, 4690 + s * 5.62, 3.18, 0.64)
-      b.prop('mossRock', -14, 100.7, 4690 + s * 4.62, 2.87, 0.03)
+      const z = 4690 + s * 7.07
+      b.prop('crag', -12.07, 90.91, z - 3, 2.89, 1.59)
+      b.prop('crag', -13.04, 95.75, z - 3.4, 2.79, 1.44)
+      b.prop('crag', -14.4, 100.87, z - 2.2, 2.39, 1.54)
+      b.prop('runner', -11.7, 95.4, z, 3, 1.6 + s * 0.6)
+      b.prop('pine', -13.41, 101.67, z + s * 0.55, 1.83, s)
+      b.prop('shrub', -10.2, 96.73, z - 0.2, 2.15, s)
+      b.prop('tree', -12.2, 99.55, z + 0.56, 1.9, s)
+      b.prop('fern', -11.61, 96.12, z, 2.45, s)
+      b.prop('boulder', -11.31, 91.88, z - s * 1.85, 1.75, s * 0.4)
+      b.prop('shrub', -9.52, 92.55, z + s * 0.5, 1.84, s)
+      b.prop('fern', -10.7, 92.26, z, 2.58, s)
+      t.solid.push({ x: -12.1, z: 4690 + s * 5.63, r: 2.32 })
     }
     b.prop('roots', -18.25, 92.75, 4685.1, 1.23, 1.7)
     b.prop('idol', -18.96, 92.86, 4690, 8, Math.PI / 2)
@@ -203,7 +219,7 @@ export function cutPass(w, t, within) {
     }
   }
   if (within(0, 4671)) {
-    w.gate(t, 0, y(0, 4671), 4671, 0.03, false, 7.4)
+    watchhouse(w, t, y(0, 4671))
     for (let s of [-1, 1]) {
       const x = s * 4.52
       w.lantern(t, x, y(x, 4672), 4672, true)
@@ -214,10 +230,6 @@ export function cutPass(w, t, within) {
     b.prop('log', 4.3, y(4, 4707), 4707, 1.9, 1.54)
     b.prop('roots', -5.64, y(-5, 4707), 4707, 1.41, 2.61)
     w.lantern(t, -2.59, y(-2.59, 4705), 4705, true)
-    for (let i = 0; i < 11; i++) {
-      const z = 4701 + i * 0.96
-      b.item(beam, m.rock, 0, y(0, z) + 0.004, z, 3.45, 0.052, 0.92, 0.012 * Math.sin(i), -0.18)
-    }
   }
 }
 

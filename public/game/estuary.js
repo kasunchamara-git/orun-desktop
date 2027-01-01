@@ -2,7 +2,6 @@
 // to a shallow ford. Preserve the original roadway, quest and climbing elevations.
 import * as T from 'three'
 import { clamp, rng } from './core.js'
-import { rainTime } from './assets.js'
 import { surface, pole, band, timberGeo as beam, pennant } from './geometry.js'
 
 export const channels = [4400, 3450, 1870, 740, -780, -1910, -3380, -4220]
@@ -15,30 +14,6 @@ export function cut(pr, x, z) {
     return 0.78 * clamp((width(x) + 2 - d) * 0.32, 0, 1) * clamp((pr.sample(x, z, 1) - 3) / 5, 0, 1)
   }
   return 0
-}
-
-export function current() {
-  return new T.ShaderMaterial({
-    uniforms: { clock: rainTime },
-    side: T.FrontSide,
-    transparent: true,
-    depthWrite: false,
-    vertexShader: `varying vec3 wp; varying float bank; void main(){
-      bank=abs(uv.y*2.-1.);
-      wp=(modelMatrix*vec4(position,1.)).xyz;
-      gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
-    }`,
-    fragmentShader: `uniform float clock; varying vec3 wp; varying float bank;
-    void main(){
-      vec2 p=wp.xz;
-      float r=sin(p.x*3.-clock*2.+sin(p.y*7.+clock))+.49*sin(p.y*21.+clock*2.+p.x*5.);
-      vec3 n=normalize(vec3(.08*sin(p.y*14.+clock),1.,.09*r));
-      float f=pow(1.-clamp(dot(n,normalize(cameraPosition-wp)),0.,1.),3.);
-      vec3 c=mix(vec3(.01,.052,.045),vec3(.22,.29,.32),.12+f*.76);
-      c+=.16*smoothstep(1.,1.46,r)+.26*smoothstep(.81,1.,bank)*(.75+r*.25);
-      gl_FragColor=vec4(c,(.87-.18*r)*(1.-smoothstep(45.,87.,distance(wp,cameraPosition))));
-    }`,
-  })
 }
 
 export const hull = surface(

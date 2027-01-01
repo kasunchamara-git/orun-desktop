@@ -1,3 +1,4 @@
+import { skillPanel, study, learned } from './discipline.js'
 import { daysLeft, districtAt, litRegion, prepare, endings } from './covenants.js'
 import { regionalPanel, veil, witnesses, loadouts } from './atlas.js'
 import { channels, bend } from './estuary.js'
@@ -12,7 +13,7 @@ const $ = (id) => document.getElementById(id)
 const btn = (text, action, cls = '', disabled = false) =>
   `<button data-act="${action}" class="${cls}" ${disabled ? 'disabled' : ''}>${text}</button>`
 const bar = (id, x) => ($(id).style.transform = 'scaleX(' + clamp(x, 0, 1) + ')')
-const tabs = ['Journal', 'Map', 'Arsenal', 'Wardrobe', ...Object.keys(pages)]
+const tabs = ['Journal', 'Map', 'Arsenal', 'Skills', 'Wardrobe', ...Object.keys(pages)]
 const mouse = ['LMB　Swift chain', 'RMB　Deflect / guard', 'MMB　Surge / finish', 'Wheel　Change weapon']
 const num = (n) => String(n).padStart(2, '0')
 export class UI {
@@ -99,6 +100,10 @@ export class UI {
         store('keys', g.input.keys)
         g.apply()
         this.draw()
+        break
+      case 'study':
+        if (study(g, n)) g.sound.fx('bell')
+        this.draw(true)
         break
       case 'train':
         j.train(n)
@@ -237,7 +242,7 @@ export class UI {
     let html = ''
     switch (mode) {
       case 'Home':
-        html = `<div class="logo"><span class="seal">雨</span><div class="brand">ORUN　 /　 HERON CUT　 ·　 0.11</div></div>
+        html = `<div class="logo"><span class="seal">雨</span><div class="brand">ORUN　 /　 RAIN SCHOOL　 ·　 0.12</div></div>
       <h1>The Debt<br><i>of Rain</i></h1><p>Every storm costs a memory.</p><div class="actions">
       ${d.active ? btn(d.ending ? 'Roam the province' : 'Continue　 /　' + num(Math.min(10, d.chapter + 1)) + ' <span>◆</span>', 'continue', 'primary wide') : ''}
       ${btn(d.active ? 'New journey' : 'Begin the journey <span>◆</span>', 'start', d.active ? 'wide' : 'primary wide')}
@@ -270,7 +275,7 @@ export class UI {
         html = this.card(
           'The sword school',
           'COMBAT　 /　 MOUSE & KEYBOARD',
-          `<p>Chain four left clicks. After landing a cut, click right to break posture or use B. Hold right to guard.</p><p style="color:#79caff">Blue • Tap right just before impact. A perfect deflect breaks posture and carries you behind your attacker.</p><p style="color:#ff8871">Red • Guard fails. Dodge just before impact with Space and a direction.</p><p>Middle click spends 55 Essence on your weapon’s surge. When a guard breaks, get close and middle click for a finisher. Switch weapons to recover Sha-Chi.</p><p>Visit shrines to heal. Black smoke drains Chi. Dodge or swap. Track blue flowers with Mind’s Eye. Open chests with the interaction key and spend materials in the Arsenal.</p>`,
+          `<p>Press ${keyName(g.input.keys.skills)} on the road to learn techniques. Spend your two free points on Unbroken thread and Catch the rain to start.</p><p>Chain four left clicks. After landing a cut, click right to break posture or use B. Hold right to guard.</p><p style="color:#79caff">Blue • Tap right just before impact. A perfect deflect breaks posture and carries you behind your attacker.</p><p style="color:#ff8871">Red • Guard fails. Dodge just before impact with Space and a direction.</p><p>Middle click spends 55 Essence on your weapon’s surge. When a guard breaks, get close and middle click for a finisher. Switch weapons to recover Sha-Chi.</p><p>Visit shrines to heal. Black smoke drains Chi. Dodge or swap. Track blue flowers with Mind’s Eye. Open chests with the interaction key and spend materials in the Arsenal.</p>`,
           btn('View all bindings', 'Controls', 'primary') + back,
         )
         break
@@ -404,6 +409,7 @@ export class UI {
       }
       return html
     }
+    if (mode === 'Skills') return skillPanel(g, btn)
     if (mode === 'Wardrobe') return panel
     if (mode === 'Arsenal') {
       return (
@@ -608,6 +614,14 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
     bar('essence', c.essence * 0.01)
     $('hpText').textContent = Math.ceil(c.hp) + ' / ' + c.maxHP
     $('meters').textContent = 'SHA-CHI ' + Math.floor(c.guard) + '   /   ESSENCE ' + Math.floor(c.essence)
+    $('schoolCue').textContent = [
+      c.reed && learned(c, 'sluice') ? kn('breaker') + ' · Reversal' : '',
+      c.pursuit ? kn('mouseSwift') + ' · Chase' : '',
+      c.freeEdge ? 'Free Edge ' + c.freeEdge.toFixed(1) + 's' : '',
+      !d.lessons.length && !g.trial && !c.engaged ? kn('skills') + ' · Learn a skill' : '',
+    ]
+      .filter(Boolean)
+      .join('　')
     $('north').hidden = !!f
     $('place').textContent = g.area
     const under = g.under.active,
@@ -723,7 +737,7 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
     if (['leap', 'vaultCut'].includes(c.move?.kind))
       $('prompt').textContent = c.move.dive ? 'Diving cut' : kn('mouseSwift') + ' · Diving cut'
     $('fieldKit').innerHTML =
-      `<span id="refill" style="--charge:${100 * (1 - c.switchCd / 4.5)}%"></span>${c.switchCd ? c.switchCd.toFixed(1) + 's' : 'SWAP READY'}　 ${'◆'.repeat(c.sparks) + '◇'.repeat(6 - c.sparks)}　${kn('cycleEdge')} Cycle<br>${d.medicines.map((v, i) => kn(i ? 'lotus' : 'dew') + ' ' + (v ? 'Lotus' : 'Dew') + ' ×' + c.meds[i]).join('　')}　${kn('eye')} Eye ${c.eyeCd ? Math.ceil(c.eyeCd) + 's' : '◆'}`
+      `<span id="refill" style="--charge:${100 * (1 - c.switchCd / c.refillDuration)}%"></span>${c.switchCd ? c.switchCd.toFixed(1) + 's' : 'SWAP READY'}　 ${'◆'.repeat(c.sparks) + '◇'.repeat(6 - c.sparks)}　${kn('cycleEdge')} Cycle<br>${d.medicines.map((v, i) => kn(i ? 'lotus' : 'dew') + ' ' + (v ? 'Lotus' : 'Dew') + ' ×' + c.meds[i]).join('　')}　${kn('eye')} Eye ${c.eyeCd ? Math.ceil(c.eyeCd) + 's' : '◆'}`
     const context =
       c.chain > 0
         ? 'CHAIN · ' + kn('mouseSpecial') + ' / ' + kn('special') + '  ' + c.chain.toFixed(1)

@@ -1,10 +1,14 @@
 # Orun · The Debt of Rain
 
-**Desktop Web 0.11 · Heron Cut** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
+**Desktop 0.12 · Rain School** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
 
-![Heron Cut at the brook](Preview/Heron-Pass.jpg)
+![Heron Cut at the brook](Preview/Rain-Crossing.jpg)
 
-[Field guide, screenshots and design study](Design/Heron-Cut.md) · [Start on Windows](#run-on-windows) · [Verification](CHECKS.md)
+[New skills and Windows setup](Design/Rain-School.md) · [Heron Cut field guide](Design/Heron-Cut.md) · [Start on Windows](#run-on-windows) · [Verification](CHECKS.md)
+
+**Try the new skills** · Press **6** during a journey while safe. Learn **Unbroken thread** and **Catch the rain** with your two free points. Spend Remnant Dust to progress and reset at a lit bell to try another path. Existing journeys work. The separate trial keeps its original rules.
+
+**Testing changes** · In Windows Command Prompt, open the project folder, use `git pull --ff-only origin main` if it is a Git clone and run `npm start`. Reload [the preview](http://127.0.0.1:5173/) after editing. When ready to package the game, run `npm run setup` to create `release\standard\Orun-Setup-0.12.0-x64.exe`. See the [installer guide](Design/Rain-School.md#windows-packaging) for HD, disk space and separate saves.
 
 Start a journey on the slope above Loom Village. Cross the bridge toward the red lights, or turn left before the bridge and walk behind the waterfall. Press **G** by the desk to make a rubbing. The first mark leads to a woman waiting in Mulberry Wood.
 
@@ -124,10 +128,10 @@ Watch the shrinking ring and the instruction above the enemy. A gold attack can 
 | Thunderfire infusion | Y, seven seconds of added damage, thirteen-second cooldown |
 | Talk, open chest or rest | G |
 | Road travel | T, tap again or steer to cancel |
-| Journal, map or Arsenal | N, M or I |
+| Journal, map, Arsenal or Skills | N, M, I or 6 |
 | Pause and settings | Esc. Escape also releases browser capture |
 
-Left clicks build Essence without spending Sha-Chi. Guard drains Sha-Chi. Each breaker costs 14. Switching fully replenishes Sha-Chi every 4.5 seconds. Switch during Swift for a connecting strike. A surge costs 55 Essence. A finisher takes priority and is free. The standard timing window is 150 ms. Master uses 92 ms and Forgiving uses 210 ms. Change timing under **Combat & Camera**. The selected story difficulty is separate.
+Left clicks build Essence without spending Sha-Chi. Guard drains Sha-Chi. A regular Breaker costs 14. Sluice reversal is free during the counter window. Switching refills Sha-Chi every 4.5 seconds, or 3 seconds with Quick exchange. Switch during Swift for a connecting strike. A surge costs 55 Essence. A finisher takes priority and is free. The standard timing window is 150 ms. Master uses 92 ms and Forgiving uses 210 ms. Change timing under **Combat & Camera**. The selected story difficulty is separate.
 
 | Weapon | Strength | Surge |
 | --- | --- | --- |
@@ -165,7 +169,7 @@ The 10 × 10 km map has 100 named places, 20 connected roads, 10 river crossings
 
 The campaign uses a streamed terrain grid, repeated modular buildings and props, a limited light pool and 19 character roles. Twelve fitted meshes use the shared animation library, and the eight original rigs remain available for fallback. Robes, hands and large shoulder plates may intersect during fast moves. Story scenes use text and choice cards. Wet highlights use the environment map and local lighting. The game has no online account service. It runs in a desktop WebGL2 browser.
 
-Start with Medium. On integrated graphics, try Low, turn shadows off, and reduce render scale and rain if necessary. Check **Graphics → FPS & frame time** in your own browser. The core public tree is about 128 MiB. The full edition is about 11.06 GiB. The first visit can take time on a slower link. The 3 × 3 terrain window streams as you travel. Core assets load first, followed by background rigs and props. Optional regional packs load separately. See [Desktop and asset packs](PACKS.md) for the Electron launch command, budget model, calibration workflow and limits.
+Start with Medium. On integrated graphics, try Low, turn shadows off, and reduce render scale and rain if necessary. Check **Graphics → FPS & frame time** in your own browser. The core public tree is about 189 MiB. The full edition is about 11.12 GiB. The first visit can take time on a slower link. The 3 × 3 terrain window streams as you travel. Core assets load first, followed by background rigs and props. Optional regional packs load separately. See [Desktop and asset packs](PACKS.md) for the Electron launch command, budget model, calibration workflow and limits.
 
 ## Run checks
 
@@ -176,7 +180,7 @@ npm test
 
 The first command checks file paths, case, module syntax, GLB headers, glTF dependencies, fonts, sounds, world counts and runtime data. The second exercises the road and collision systems over the main route without enemies. The static build is already in public.
 
-The optional browser test needs installed desktop Chrome and Playwright Core. Use a recent Node release. Only this developer test needs a package download.
+The optional browser test needs installed desktop Chrome and Playwright Core. Use a recent Node release. The ordinary web preview runs without installing packages.
 
 ```bat
 npm install --no-save --package-lock=false playwright-core

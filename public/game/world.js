@@ -4,12 +4,12 @@ import { cutPass, settle, fallWater } from './ravine.js'
 import { inPass } from './hollow.js'
 import { plantMaterials } from './canopy.js'
 import { landscape, plotDistricts } from './landscape.js'
-import { current } from './estuary.js'
+import { monsoon } from './water.js'
 import { shafts } from './shafts.js'
 import { town, verge } from './towns.js'
 import { summit } from './ridges.js'
 import { district, wharf, vault } from './architecture.js'
-import { river, mist } from './weather.js'
+import { mist } from './weather.js'
 import { rainTime } from './assets.js'
 import * as T from 'three'
 import { V, rng, dist, detach, glow, add } from './core.js'
@@ -49,7 +49,7 @@ export class World {
       indigo: mat('leather', 0x1b5156),
       paper: mat('leather', 0xffad52, 0.02, 0.21),
       shade: mat('leather', 0x557272),
-      lacquer: mat('leather', 0xeb2e0c, 0.08, 1.3),
+      lacquer: mat('leather', 0xf24716, 0.04, 0.82),
       ...plantMaterials(),
       irrigation: mat('stone', 0x4b9894, 0.35, 0.16),
       algae: mat('stone', 0x31d8b4, 0.08, 0.37),
@@ -57,7 +57,7 @@ export class World {
       soil: mat('earth', 0xd1af8f),
       gate: mat('gate', 0xba7460),
       path: mat('earth', 0x9a9990),
-      current: current(),
+      current: monsoon(),
       cascades: fallWater(),
       rock: mat('stone', 0x989e9a),
       paving: mat('paving', 0xb4b9bb),
@@ -68,8 +68,8 @@ export class World {
       fabric: mat('leather', 0x951911),
       brass: mat('leather', 0xd89146, 0.69),
       roof: mat('stone', 0x354754, 0.39),
-      green: mat('wood', 0x566e41),
-      leaves: mat('leather', 0x53764d),
+      green: mat('wood', 0x759552),
+      leaves: mat('leather', 0x80a04e),
       wall: mat('cliff', 0x9eaaad),
       fire: lit(0xff812c, 3),
       core: lit(0xffda85, 4),
@@ -126,7 +126,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
     }
     b.flush()
     this.backdrop.traverse((o) => (o.castShadow = false))
-    this.water = add(scene, new T.PlaneGeometry(480, 35), river(province.data.bridges))
+    this.water = add(scene, new T.PlaneGeometry(480, 35), monsoon(province.data.bridges))
     this.water.rotation.x = -PI / 2
     this.water.geometry.attributes.uv.array.forEach((v, i, arr) => (arr[i] = v * (i % 2 ? 4 : 64)))
     this.seeds = []
@@ -420,13 +420,11 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
     const clearance = (x, z, r) =>
       !pr.ridgeAt(x, z) && !this.seeds.some((s) => Math.hypot(s.x - x, s.z - z) < r)
     const within = (x, z) => x >= x0 && x < x0 + W && z >= z0 && z < z0 + W
-    const res = nearbySet(x0 + 40, z0 + 40, 40)
-      ? W
-      : (x0 === -80 || x0 === 0) && z0 === 4640
-        ? 80
-        : pr.hills.some((h) => Math.hypot(h.x - x0 - 40, h.z - z0 - 40) < 94)
-          ? W
-          : W / 2
+    const detailed =
+      nearbySet(x0 + 40, z0 + 40, 40) ||
+      ((x0 === -80 || x0 === 0) && z0 === 4640) ||
+      pr.hills.some((h) => Math.hypot(h.x - x0 - 40, h.z - z0 - 40) < 94)
+    const res = detailed ? W : W / 2
     const floor = surface(
       res,
       res,
@@ -505,6 +503,16 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       const x = x0 + r() * W,
         z = z0 + r() * W,
         d = pr.sample(x, z, 1)
+      if (!inPass(x, z) && d > 2.7 && d < 10 && Math.abs(z) > 25) {
+        const y = pr.ground(x, z)
+        if (i % 6 === 0) b.prop('runner', x, y - 0.04, z, 1.23, i)
+        if (i % 3 === 0 && z > -3080) b.prop('nettle', x, y - 0.012, z, 2.53, i)
+        for (let j = 0; j < 7; j++) {
+          const u = x + Math.sin(i + j * 6.8) * 1.35,
+            v = z + 0.22 * j
+          b.prop('gravel', u, pr.ground(u, v) - 0.012, v, 0.73 + 0.45 * Math.cos(i + j), j)
+        }
+      }
       if (!inPass(x, z) && !nearbySet(x, z) && d > 4.9 && d < 12 && Math.abs(z) > 19) verge(this, t, x, z, r)
     }
     // Leaf litter follows road margins. The same two-sided leaf mesh is shared by every tile.

@@ -856,6 +856,138 @@ export async function test(page) {
     g.resume()
     g.resetAt(j.shrines[0])
     tick(0.08)
+    j.newGame(1)
+    g.resetAt(j.shrines[0])
+    const { study, tuition } = await import('./game/discipline.js')
+    testKey('Digit6')
+    testKey('Digit6', false)
+    assert(
+      g.menu === 'Skills' && document.querySelectorAll('.disciplines button').length === 12,
+      'Rain School menu',
+    )
+    assert(!study(g, 'pursuit') && !study(g, 'invalid'), 'prerequisites and unknown moves')
+    document.querySelector('[data-act="study:weft"]').click()
+    ui.activate('study:catch')
+    assert(
+      j.data.lessons.length === 2 && j.data.bag[3] === 0 && !study(g, 'catch') && !study(g, 'flask'),
+      'tuition and no duplicate skills',
+    )
+    j.data.bag[3] = 39
+    for (const id of [
+      'flask',
+      'resolve',
+      'ember',
+      'nectar',
+      'pursuit',
+      'relay',
+      'split',
+      'sluice',
+      'silence',
+      'peal',
+    ])
+      assert(study(g, id), 'unlock ' + id)
+    assert(tuition(j.data).paid === 31 && j.data.bag[3] === 8, 'exact tuition debit')
+    g.resume()
+    e = testFight()
+    assert(!study(g, 'reset') && c.meds[0] === 4, 'no mid-fight refunds and extra flask')
+    c.request('swift')
+    tick(0.13)
+    c.defend(true)
+    assert(!c.move && c.combo === 1 && c.protect, 'retain contact through guard')
+    c.guard = 2
+    c.incoming(e, 'n')
+    assert(c.guard === 14 && c.freeEdge && c.reed, 'catch and bank')
+    c.request('breaker')
+    assert(c.move.reversal && c.guard === 14, 'post-deflect reversal without cost')
+    e.state = 'tell'
+    e.timer = 0.64
+    e.attack = 'n'
+    e.string = 'rb'
+    e.rec.story = false
+    e.guard = 180
+    tick(0.19)
+    assert(!e.string && e.state === 'recover' && e.guard < 145, 'silence interrupts a gold attack')
+    e = testFight()
+    c.request('dodge')
+    tick(0.217)
+    c.request('swift')
+    assert(c.move.kind === 'swift' && !c.inv, 'roll into exposed cut')
+    e = testFight()
+    e.pos.z -= 7
+    c.request('breaker')
+    tick(c.move.length - 0.06)
+    e.state = 'tell'
+    e.attack = 'b'
+    e.timer = 0.125
+    e.pos.z += 7
+    c.defend(true)
+    c.defend(false)
+    assert(!c.protect && c.move.heavy, 'no early parry during heavy')
+    tick(0.082)
+    assert(c.protect > 0 && c.protect < c.window && !c.rmb, 'late defense tap retains remaining window')
+    tick(0.086)
+    assert(c.parries === 1, 'late guard meets the blue hit')
+    e = testFight()
+    c.damage(e, 1, 200, 0xffffff)
+    assert(c.pursuit > 0, 'break offers pursuit')
+    e.pos.copy(g.pr.point(0, 4641))
+    c.request('swift')
+    assert(c.move.warpTime > 0.2 && !c.pursuit, 'long-range pursuit consumed')
+    tick(0.32)
+    assert(h.pos.distanceTo(e.pos) < 2.5 && e.hp < e.hpMax - 1, 'swept pursuit contact')
+    e = testFight()
+    c.request('swift')
+    c.switchWeapon(1)
+    assert(c.switchCd === 3 && c.move.kind === 'switch', 'quick exchange')
+    e.armored = true
+    tick(0.14)
+    assert(!e.armored, 'switch removes armour')
+    e = testFight()
+    c.hp = 20
+    c.stun = 0.24
+    c.request('dew')
+    assert(!c.stun && c.inv && c.meds[0] === 3 && c.hp > 20, 'escape stagger with a charge')
+    c.stun = 0.17
+    c.meds[0] = 0
+    c.request('dew')
+    assert(c.stun === 0.17, 'empty medicine does not cancel stun')
+    e = testFight()
+    c.sparks = 0
+    e.guard = 999
+    e.rec.story = false
+    for (let i = 0; i < 3; i++) {
+      c.defend(true)
+      c.incoming(e, 'n')
+      c.defend(false)
+    }
+    assert(c.sparks === 1 && e.guard < 820, 'third bell shock')
+    c.sparks = 0
+    c.request('edgeB')
+    assert(!c.freeEdge && c.sparks === 0, 'one free edge')
+    e = testFight()
+    c.meds[0] = 0
+    e.state = 'broken'
+    c.request('special')
+    tick(0.7)
+    assert(e.dead && c.meds[0] === 1 && c.tonic > 0, 'execution restores rain-dew and tonic')
+    g.resetAt(j.shrines[0])
+    const balance = j.data.bag[3]
+    assert(
+      JSON.parse(localStorage.getItem('orun5/journey')).lessons.length === 12,
+      'techniques persisted to journey',
+    )
+    h.pos.x += 9
+    assert(!study(g, 'reset'), 'refund requires bell')
+    h.pos.x -= 9
+    assert(
+      study(g, 'reset') &&
+        !study(g, 'reset') &&
+        j.data.bag[3] === balance + 31 &&
+        !j.data.lessons.length &&
+        c.meds[0] === 3,
+      'bell refunds exact payment once',
+    )
+    tick(0.08)
     return passed
   })
 }

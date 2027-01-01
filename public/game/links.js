@@ -1,5 +1,6 @@
 // Optional follow-ups. Movement uses the same swept collision checks as running.
 // Neither proximity nor starting an animation is enough to score a hit.
+import { learned, interrupt } from './discipline.js'
 import { angle, clamp, delta, dir, dist } from './core.js'
 
 const valid = (c, e, r) =>
@@ -25,7 +26,8 @@ export function link(c, input) {
     c.move.dir.copy(dir(h.facing)).multiplyScalar(1.21)
     return true
   }
-  const reed = input === 'swift' && c.reed > 0 && !c.move
+  const reversal = input === 'breaker' && learned(c, 'sluice')
+  const reed = (input === 'swift' || reversal) && c.reed > 0 && !c.move
   const vault = input === 'leap' && c.vault > 0 && (!c.move || c.move.kind === 'kick')
   if (!reed && !vault) return false
   // A deliberate lock switch can spend the opening against a different opponent.
@@ -39,8 +41,9 @@ export function link(c, input) {
   c.reed = c.vault = c.glint = c.heavyWindow = c.protect = c.counter = 0
   c.move = {
     kind: reed ? 'reed' : 'vaultCut',
+    reversal,
     time: 0,
-    length: reed ? 0.396 : 0.72,
+    length: reversal ? 0.53 : reed ? 0.396 : 0.72,
     begin: reed ? 0.115 : 0.19,
     end: reed ? 0.257 : 0.36,
     strike: true,
@@ -60,10 +63,14 @@ export function link(c, input) {
   c.combo = 1
   c.comboTime = 0.98
   h.facing = angle(h.pos, e.pos)
-  h.swing(reed ? (s > 0 ? 'Sword_Regular_B' : 'Sword_Dash') : 'Sword_Attack', 1.59, reed ? 0.165 : 0.25)
+  h.swing(
+    reversal ? 'Sword_Regular_C' : reed ? (s > 0 ? 'Sword_Regular_B' : 'Sword_Dash') : 'Sword_Attack',
+    1.59,
+    reed ? 0.165 : 0.25,
+  )
   c.game.sound.fx('swing')
   c.fx.ghost(h)
-  c.note(reed ? 'RETURNING REED' : 'VAULTING CUT', 670)
+  c.note(reversal ? 'SLUICE REVERSAL' : reed ? 'RETURNING REED' : 'VAULTING CUT', 670)
   return true
 }
 export function stepLink(c, a, dt) {
@@ -76,7 +83,7 @@ export function stepLink(c, a, dt) {
   const desired = e.pos
     .clone()
     .addScaledVector(
-      dir(a.at + a.side * sweep * (vault ? 2.72 : 1.34)),
+      dir(a.at + a.side * sweep * (vault ? 2.72 : a.reversal ? 0.42 : 1.34)),
       1.38 + (a.radius - 1.38) * (1 - Math.min(1, u * 2.8)) ** 2,
     )
   const v = desired.sub(h.pos)
@@ -102,7 +109,15 @@ export function stepLink(c, a, dt) {
     a.hit.add(e)
     c.fx.line(a.from, e.pos, vault ? a.w.color : 0x73ffda, 0.19)
     if (!vault) e.armored = false
-    c.damage(e, a.w.damage * (vault ? 1.26 : 1.83), a.w.break * (vault ? 1.4 : 1.87), a.w.color, true)
+    if (!vault && learned(c, 'silence')) interrupt(e)
+    if (a.reversal) c.fx.ring(e.pos, 0x73ffda, 2.35, 0.28, h.facing)
+    c.damage(
+      e,
+      a.w.damage * (a.reversal ? 1.12 : vault ? 1.26 : 1.83),
+      a.w.break * (a.reversal ? 2.8 : vault ? 1.4 : 1.87),
+      a.w.color,
+      true,
+    )
     if (!vault && !a.i && a.tier >= 1) c.hp = Math.min(c.maxHP, c.hp + 10)
     c.essence = Math.min(100, c.essence + 16)
     c.streak++

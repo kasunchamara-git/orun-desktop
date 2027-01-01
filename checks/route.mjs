@@ -317,3 +317,28 @@ assert.equal(strike(5, 1).extra, 26)
 console.log(
   'Heron Cut, eight witness paths, both ferry stops, district counts, eight outcomes and paired bonuses verified',
 )
+
+// Tutorial credit is a discount on the whole school. Learning order cannot mint Dust.
+const { tuition, paths, study, learned } = await import('../public/game/discipline.js')
+const academy = new Journey(pr)
+academy.newGame(1)
+const learner = {
+  j: academy,
+  hero: { pos: academy.shrines[0] },
+  under: { active: false },
+  combat: { meds: [3, 3] },
+}
+learner.combat.game = learner
+learner.combat.j = academy
+assert.deepEqual(tuition(academy.data), { credit: 2, paid: 0 })
+for (const [, , branch] of paths) {
+  assert.equal(study(learner, branch[1][0]), false)
+  assert.ok(study(learner, branch[0][0]))
+  assert.ok(learned(learner.combat, branch[0][0]))
+  learner.trial = true
+  assert.equal(learned(learner.combat, branch[0][0]), false)
+  learner.trial = false
+  assert.ok(study(learner, 'reset'))
+  assert.equal(academy.data.bag[3], 0)
+}
+console.log('All three skill paths, tuition, trial isolation and bell refunds verified')

@@ -80,10 +80,10 @@ void main(){
  }
  if(ink>0.)col=mix(col,vec3(dot(col,vec3(.3,.59,.11)))*vec3(.38,1.,1.15),.56*min(1.,ink*3.));
  float luma=dot(col,vec3(.2126,.7152,.0722));
- col=mix(vec3(luma),col,.82);
+ col=mix(vec3(luma),col,.94);
  col*=mix(vec3(.85,.947,1.01),vec3(1.08,1.015,.94),smoothstep(.01,.45,luma));
  col*=.98+.04*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+clock)*43758.5);
- if(vignette)col*=1.-.52*smoothstep(.14,.75,length(uv-.5));
+ if(vignette)col*=1.-.34*smoothstep(.14,.75,length(uv-.5));
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -114,16 +114,16 @@ export class Renderer {
     scene.background = new T.Color(0x758585)
     scene.fog = new T.FogExp2(0x758585, 0.024)
     scene.environment = sky
-    scene.environmentIntensity = 0.31
+    scene.environmentIntensity = 0.39
     this.sky = daylight(scene.fog.color)
     scene.add(this.sky)
-    const sun = (this.sun = new T.DirectionalLight(0xffeed7, 2.23))
+    const sun = (this.sun = new T.DirectionalLight(0xffebc9, 2.67))
     sun.shadow.bias = -0.00034
     sun.shadow.normalBias = 0.032
     sun.shadow.radius = 2
     Object.assign(sun.shadow.camera, { top: 21, bottom: -21, left: -21, right: 21, near: 1, far: 88 })
     sun.shadow.camera.updateProjectionMatrix()
-    scene.add(sun, sun.target, new T.HemisphereLight(0xc5e2ff, 0x776e68, 0.58))
+    scene.add(sun, sun.target, new T.HemisphereLight(0xd7eeff, 0x727d65, 0.71))
     this.rim = new T.PointLight(0x9dd6fc, 3.9, 6, 1.8)
     scene.add(this.rim)
     const hdr = r.extensions.has('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType

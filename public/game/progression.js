@@ -9,6 +9,7 @@ export const prices = [
 ]
 export const blank = () => ({
   chapter: 0,
+  lessons: [],
   approach: false,
   school: -1,
   forged: [],

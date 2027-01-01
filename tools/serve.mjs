@@ -71,7 +71,7 @@ export function serve(port = 5173) {
   server.listen(port, '127.0.0.1')
   return server
 }
-if (fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const port = Number(process.argv.find((x) => /^\d+$/.test(x)) || 5173)
   const server = serve(port)
   server.once('error', (error) => {

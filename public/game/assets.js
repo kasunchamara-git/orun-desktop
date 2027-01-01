@@ -205,17 +205,40 @@ export async function loadAssets(progress) {
       group.traverse((obj) => {
         if (obj.isMesh) {
           const mat = obj.material
-          if (mat.alphaTest) {
+          if (mat.alphaTest || (mat.transparent && alpha)) {
             if (alpha) {
               mat.alphaMap = alpha
               mat.alphaTest = 0.39
               mat.roughness = 1
-              mat.color.multiplyScalar(0.68)
+              mat.color.multiplyScalar(0.91)
+              mat.depthWrite = true
+              mat.alphaToCoverage = false
+              mat.onBeforeCompile = (shader) => {
+                shader.uniforms.gust = rainTime
+                shader.vertexShader =
+                  'uniform float gust;\n' +
+                  shader.vertexShader.replace(
+                    '#include <begin_vertex>',
+                    `
+                #include <begin_vertex>
+                #ifdef USE_INSTANCING
+                vec2 patchPos=instanceMatrix[3].xz;
+                float lean = smoothstep(0.,1.,max(position.y,0.)* ${key === 'hemlock' ? '.11' : '5.'});
+                transformed.x+=lean*(.018*sin(1.75*gust+dot(patchPos,vec2(.5,.27)))+.009*sin(3.5*gust+position.y*4.));
+                #endif`,
+                  )
+              }
+              mat.customProgramCacheKey = () => 'leaf-' + key
             }
             mat.side = T.DoubleSide
             mat.transparent = false
           }
           const range = {
+            shale: 106,
+            gravel: 20,
+            runner: 24,
+            nettle: 25,
+            hemlock: 62,
             crag: 82,
             roots: 30,
             mossRock: 49,
@@ -231,7 +254,7 @@ export async function loadAssets(progress) {
         }
       })
       assets.props[key] = { parts, scale: m.scale || 1, surface: m.surface }
-    }, !['fern', 'idol', 'cliff', 'crag', 'pine', 'tree', 'mossRock', 'roots', 'tussock'].includes(key))
+    }, !['fern', 'idol', 'cliff', 'crag', 'pine', 'tree', 'shale', 'hemlock', 'mossRock', 'roots', 'tussock'].includes(key))
   for (const key of new Set([
     ...Object.keys(manifest.surfaces),
     'stone',
@@ -391,6 +414,10 @@ export function surfaces(a) {
       m.onBeforeCompile = (s) => {
         s.uniforms.silt = { value: a.maps.earth?.[0] || a.maps.mud[0] }
         s.uniforms.wet = wet
+        if (key === 'earth') {
+          s.uniforms.scree = { value: a.maps.paving[0] }
+          s.uniforms.screeNormal = { value: a.maps.paving[1] }
+        }
         s.uniforms.clock = rainTime
         s.uniforms.rainForce = rainForce
         s.vertexShader =
@@ -406,6 +433,7 @@ export function surfaces(a) {
      #include <project_vertex>`,
           )
         s.fragmentShader =
+          (key === 'earth' ? 'uniform sampler2D scree,screeNormal;\n' : '') +
           'uniform sampler2D silt; uniform float wet,clock,rainForce; varying vec3 groundP;\n' +
           s.fragmentShader
             .replace(
@@ -428,8 +456,23 @@ export function surfaces(a) {
       `
           : ''
       }
+      ${
+        key === 'earth'
+          ? `
+      // Uneven exposed flagstones in the ruts, leaf mould below the roots.
+      vec2 cobbleUv=q*.255+vec2(.02,.014)*stain.rg;
+      float roadDist=abs(q.x+.17*sin(q.y*1.2)+.16*sin(q.y*.58));
+      float pass=1.-smoothstep(28.,36.,abs(q.y-4690.));
+      float track=(1.-smoothstep(.72,2.53,roadDist))*pass;
+      float patchStone=smoothstep(.085,.185,track*.179+.09*variation-p*.18+stain.r*.14);
+      float moss=smoothstep(1.85,4.43,roadDist)*smoothstep(.055,.15,variation);
+      diffuseColor.rgb=mix(diffuseColor.rgb*mix(vec3(1.13,1.06,.94),vec3(.51,1.11,.49),moss),texture2D(scree,cobbleUv).rgb*.64,patchStone);
+      `
+          : ''
+      }
       float mask=.35+.21*sin(q.x*.86+sin(q.y*1.51))+.16*sin(q.y*1.12-.4*q.x)+.2*texture2D(roughnessMap,q*.09).g-variation*.67;
-      float pool=smoothstep(.4,.55,mask)*horizontal;
+      float pool=smoothstep(.405,.515,mask+stain.g*.22)*horizontal;
+      pool*=smoothstep(.90,.986,abs(faceN.y));
       float frost=(1.-smoothstep(25.,83.,distance(groundP.xz,vec2(194.,-4202.))))*smoothstep(.42,.86,faceN.y)*smoothstep(.05,.2,p+.075);
       pool*=1.-frost;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.69,.76)*(.53+p*1.72),frost);
@@ -441,6 +484,12 @@ export function surfaces(a) {
               `
       vec3 baseN=normal;
       #include <normal_fragment_maps>
+      ${
+        key === 'earth'
+          ? `vec3 relief=texture2D(screeNormal,cobbleUv).xyz*2.-1.;
+      normal=normalize(mix(normal,mat3(viewMatrix)*normalize(vec3(relief.x,relief.z,-relief.y)),patchStone));`
+          : ''
+      }
       vec2 cell=q*2.7;
 vec2 radial=fract(cell)-.5;
 float phase=fract(clock*1.72+fract(sin(dot(floor(cell),vec2(42.1,19.7)))*431.));

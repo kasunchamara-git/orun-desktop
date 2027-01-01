@@ -49,7 +49,15 @@ function tree(w, t, x, z, h, r, zone) {
     b = t.b,
     needles = zone === 'drum' || zone === 'cinder' || r() < 0.17
   if ((z > 4560 && z < 4655 && Math.abs(x) < 16) || (Math.sin(x * 3.2 + z * 3.8) > 0.74 && h > 7)) {
-    b.prop(needles ? 'pine' : 'tree', x, y - 0.15, z, h / (needles ? 3.6 : 4.36), z)
+    const fir = needles && h > 8.5 && Math.sin(x + z) > 0.12
+    b.prop(
+      fir ? 'hemlock' : needles ? 'pine' : 'tree',
+      x,
+      y - 0.15,
+      z,
+      h / (fir ? 10 : needles ? 3.6 : 4.36),
+      z,
+    )
     if (h > 6) t.solid.push({ x, z, r: 0.022 * h })
     t.trees++
     return

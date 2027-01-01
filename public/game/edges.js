@@ -30,7 +30,7 @@ export function edge(c, index) {
     !f &&
     c.j.pr.data.bridges.find((x) => Math.abs(x - p.x) < 6 && Math.abs(p.z) < 25 && Math.abs(p.z) > 13)
   const free = typeof bridge === 'number' && !c.game.trial && c.j.data.passages.boats
-  if (!c.sparks && !free) return c.note('Rest at a bell to replenish Sparks')
+  if (!c.sparks && !free && !c.freeEdge) return c.note('Rest at a bell to replenish Sparks')
   let dest
   if (gate) {
     if (index === 0) dest = gate.pos.clone()
@@ -58,7 +58,10 @@ export function edge(c, index) {
     }
   }
   if (dest && c.world.hit(dest.x, dest.z)) return c.note('Anchor obstructed')
-  if (!free) c.sparks--
+  if (!free) {
+    if (c.freeEdge) c.freeEdge = 0
+    else c.sparks--
+  }
   c.rmb = c.shield = false
   c.protect = 0
   c.hero.facing = f ? angle(p, f.pos) : yaw
