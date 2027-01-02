@@ -271,7 +271,15 @@ export class Effects {
       this.markers.setColorAt(n++, new T.Color(col))
     }
     if (c.eye > 0) {
-      if (!c.game.trial) c.game.passages.markers(mark)
+      if (c.game.run?.active) {
+        mark(c.game.run.target, 0xfbd55f, 1.9, 2.3)
+        mark(c.game.run.guidePos, 0x84ffcc, 1.1, 1.36)
+        const { plan, record } = c.game.run
+        for (const room of plan.cells) {
+          if (room.cache && !record.loot.includes(room.id)) mark(room.pos, 0xffd599, 0.75, 1.36)
+          if (room.exhibit && !record.evidence) mark(room.pos, 0x73f9f1, 1, 1.82)
+        }
+      } else if (!c.game.trial) c.game.passages.markers(mark)
       for (const it of w.items)
         if (it.group.visible) mark(it.group.position, it.type === 'memory' ? 0x62deff : 0xffbf42)
       for (const g of [...w.breakables, ...w.gates]) if (!g.dead) mark(g.pos, 0x9fffd2)

@@ -1,6 +1,14 @@
 # Orun · The Debt of Rain
 
-**Desktop 0.12 · Rain School** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
+**Desktop 0.13 · The Hundred Names · Local playtest** · Three.js r180 · WebGL 2 · Single player · Mouse and keyboard
+
+**Start the new campaign** · Run `npm run playtest` from this checkout with Node.js 22.15 or newer. Visit [the separate playtest address](http://127.0.0.1:5174/), choose **Begin the journey** and take the **Keeper** oath. On the surface, open **N** to track a testimony. Enter the watch courts with **G** near the village centre. Inside, **M** shows a route and an optional combat challenge. **T** follows the trail outside combat.
+
+[The Hundred Names field guide](Design/The-Hundred-Names.md) covers the ten investigations, combat schools, controls, save protection, asset changes and playtime checks.
+
+**Playtime** · New journeys require eight of ten testimonies per chapter before each of ten keepers. The 20-hour duration is a design target pending timed human playthroughs. View active time with **N → Journey time** on the surface. Existing saves retain their original route.
+
+*The following preview and earlier guides show the previous version of Heron Cut.*
 
 ![Heron Cut at the brook](Preview/Rain-Crossing.jpg)
 
@@ -8,7 +16,7 @@
 
 **Try the new skills** · Press **6** during a journey while safe. Learn **Unbroken thread** and **Catch the rain** with your two free points. Spend Remnant Dust to progress and reset at a lit bell to try another path. Existing journeys work. The separate trial keeps its original rules.
 
-**Testing changes** · In Windows Command Prompt, open the project folder, use `git pull --ff-only origin main` if it is a Git clone and run `npm start`. Reload [the preview](http://127.0.0.1:5173/) after editing. When ready to package the game, run `npm run setup` to create `release\standard\Orun-Setup-0.12.0-x64.exe`. See the [installer guide](Design/Rain-School.md#windows-packaging) for HD, disk space and separate saves.
+**Testing changes** · In Windows Command Prompt, open this project folder and run `npm start` to use the regular save address. Reload [the preview](http://127.0.0.1:5173/) after editing. When ready to package the game, run `npm run setup` to create `release\standard\Orun-Setup-0.13.0-x64.exe`. See the [installer guide](Design/Rain-School.md#windows-packaging) for HD, disk space and separate saves.
 
 Start a journey on the slope above Loom Village. Cross the bridge toward the red lights, or turn left before the bridge and walk behind the waterfall. Press **G** by the desk to make a rubbing. The first mark leads to a woman waiting in Mulberry Wood.
 

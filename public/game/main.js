@@ -1,3 +1,6 @@
+import { countPlay } from './playtime.js'
+import { Expedition } from './expedition.js'
+import { actOf } from './inquest.js'
 import { RiverMirror } from './water.js'
 import { districtAt, witnessPrompt, readWitness, legacies, elapse, ferryStops } from './covenants.js'
 import { start as trailHead, inPass } from './hollow.js'
@@ -83,6 +86,7 @@ class Game {
     this.combat = new Combat(this)
     this.passages = this.world.passages = new Passages(this)
     this.under = this.world.under = new Undercity(this)
+    this.run = this.world.run = new Expedition(this)
     this.input = new Input(this)
     this.stonework = new Stonework(this)
     this.streamer = new RegionAssetStreamer(this)
@@ -97,6 +101,7 @@ class Game {
     this.loop = (now) => {
       const elapsed = this.last ? (now - this.last) * 0.001 : 0.016
       this.last = now
+      countPlay(this, elapsed, document.hidden)
       this.frame(Math.min(0.078, elapsed))
       this.frames++
       this.sample += elapsed
@@ -127,6 +132,7 @@ class Game {
     window.addEventListener(
       'pagehide',
       (e) => {
+        if (this.j.data.active) this.j.save()
         if (!e.persisted) this.dispose()
       },
       { once: true },
@@ -156,7 +162,7 @@ class Game {
     if (!this.menu) this.ui.openedFromHome = false
     this.menu = page
     this.input.clear()
-    if (document.pointerLockElement) document.exitPointerLock()
+    this.input.release()
     this.ui.draw()
   }
   resume() {
@@ -176,6 +182,7 @@ class Game {
     this.input.capture()
   }
   resetAt(p) {
+    this.run.leave()
     this.under.leave()
     this.boom = 1
     this.transition = null
@@ -217,7 +224,8 @@ class Game {
     this.resetAt(
       !trial && d.approach ? this.pr.point(...trailHead) : this.j.shrines[trial ? 0 : d.checkpoint],
     )
-    if (!trial && d.approach) this.pitch = 0.235
+    if (!trial && d.approach) this.pitch = 0.123
+    if (!trial && d.inside != null) this.run.start(d.inside, true)
     this.ui.openedFromHome = false
     if (trial) this.nextDuel()
     else {
@@ -235,6 +243,7 @@ class Game {
     this.resume()
   }
   warp(i) {
+    if (this.run.active) return
     if (this.under.active) return
     if (!this.j.data.shrines.includes(i) || this.combat.engaged || this.trial) return
     if (dist(this.hero.pos, this.j.shrines[i]) < 1.2) return this.note('Already at this shrine')
@@ -273,6 +282,7 @@ class Game {
       return
     }
     const rec = e.rec
+    if (rec.caseId != null) return this.run.defeated(rec)
     if (rec.band && !d.cleared.includes(rec.band)) {
       d.cleared.push(rec.band)
       j.save()
@@ -305,6 +315,8 @@ class Game {
   }
   fall() {
     if (!this.trial) {
+      const act = this.j.data.times[this.j.seal]
+      if (act && !this.j.data.ending) act.deaths++
       elapse(this.j.data, 1)
       this.j.save()
     }
@@ -318,6 +330,7 @@ class Game {
       .normalize()
   }
   guide() {
+    if (this.run.active) return this.run.guide()
     if (this.under.active) return this.under.guide()
     if (this.trial || this.combat.engaged || this.combat.downed) return
     if (this.passages.action) return
@@ -358,6 +371,7 @@ class Game {
     return dir(yaw)
   }
   places(dt) {
+    if (this.run.active) return this.run.tick(dt)
     if (this.under.active) return this.under.tick()
     const j = this.j,
       d = j.data,
@@ -448,6 +462,20 @@ class Game {
     if (nearby && (this.near?.kind !== 'talk' || nearby.range < dist(person.pos, p))) this.near = nearby
     this.near = witnessPrompt(this) || this.near
     if (
+      d.longRoad &&
+      index >= 0 &&
+      actOf(index) <= d.chapter &&
+      d.testimony[index] == null &&
+      dist(p, place) < 4.8 &&
+      (!this.near || dist(p, place) < 1.55)
+    ) {
+      this.near = {
+        kind: 'ledger',
+        id: index,
+        label: (d.ledgers[index] ? 'Resume' : 'Enter') + ' · ' + this.pr.data.sites[index][2],
+      }
+    }
+    if (
       j.pin &&
       !this.passages.posts.includes(j.pin) &&
       dist(j.pin, p) < 1.25 &&
@@ -458,6 +486,8 @@ class Game {
   interact() {
     if (!this.near || this.combat.engaged || this.combat.downed || this.trial) return
     const { kind, item } = this.near
+    if (this.run.active) return this.run.use()
+    if (kind === 'ledger') return this.run.start(this.near.id)
     if (this.passages.action) return
     if (kind === 'witness') return readWitness(this, item)
     if (kind === 'ferry') {
@@ -534,7 +564,7 @@ class Game {
       c = this.combat,
       cam = this.cam
     const zoom = this.cfg.dynamic ? this.passages.zoom : 0
-    const fov = 57 - 7 * zoom + (this.cfg.dynamic ? Math.min(1, c.pulse * 4) * 7 : 0)
+    const fov = 55 - 7 * zoom + (this.cfg.dynamic ? Math.min(1, c.pulse * 4) * 7 : 0)
     cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 15))
     cam.updateProjectionMatrix()
     if (this.ui.openedFromHome) {
@@ -552,7 +582,7 @@ class Game {
     }
     const cinematic = c.cutscene > 0,
       yaw = this.yaw + (cinematic ? 1.1 : 0)
-    const r = cinematic ? 2.6 : focus ? 4.75 : 3.78 - 0.55 * zoom
+    const r = cinematic ? 2.6 : focus ? 4.75 : 3.49 - 0.55 * zoom
     const center = p.clone().add(V(0, cinematic ? 1.1 : 1.4, 0)),
       right = dir(yaw - Math.PI / 2)
     const lift = Math.max(0, this.hero.body.position.y - this.hero.baseLift)
@@ -566,7 +596,7 @@ class Game {
         9,
       )
     this.shoulder =
-      (this.shoulder ?? 0.52) + ((focus ? 1.32 : 0.52) - (this.shoulder ?? 0.52)) * (1 - Math.exp(-dt * 8))
+      (this.shoulder ?? 0.82) + ((focus ? 1.32 : 0.82) - (this.shoulder ?? 0.82)) * (1 - Math.exp(-dt * 8))
     const off = dir(yaw)
       .multiplyScalar(-(r + (flank ? 1 : 0)) * Math.cos(this.pitch))
       .addScaledVector(right, this.shoulder)
@@ -582,7 +612,7 @@ class Game {
     end.copy(center).addScaledVector(off, this.boom)
     if (this.under.active) end.y = Math.min(end.y, this.world.height(end.x, end.z) + 4.3)
     end.y = Math.max(end.y, this.world.height(end.x, end.z) + 0.49)
-    if (!this.under.active && !inPass(end.x, end.z)) {
+    if (!this.run.active && !this.under.active && !inPass(end.x, end.z)) {
       // The visual waterline sits above the walkable bed, especially on steep banks.
       end.y = Math.max(end.y, this.pr.sample(end.x, end.z) + 0.56)
     }
@@ -590,7 +620,7 @@ class Game {
     end.x += (Math.random() - 0.5) * jitter
     end.y += (Math.random() - 0.5) * jitter
     cam.position.copy(end)
-    center.addScaledVector(right, cinematic ? -0.42 : focus ? 0.02 : 0.39)
+    center.addScaledVector(right, cinematic ? -0.42 : focus ? 0.02 : 0.79)
     if (focus) center.y += clamp((focus.pos.y - p.y) * 0.4, -0.72, 0.75) - 0.18
     if (flank) center.lerp(flank.pos, 0.13)
     if (zoom && this.passages.action)
@@ -626,13 +656,13 @@ class Game {
     if (this.under.active) {
       this.under.layer.update(this.time, this.hero.pos, this.under.done)
     } else {
-      this.stonework.update(this.hero.pos, this.cfg.cap)
-      this.streamer.update(this.hero.pos, this.cfg.cap)
+      if (!this.run.active) this.stonework.update(this.hero.pos, this.cfg.cap)
+      if (!this.run.active) this.streamer.update(this.hero.pos, this.cfg.cap)
       this.fx.plumes(this.time, this.hero.pos)
       this.world.light(this.hero.pos, this.time)
       this.fx.sense(this.combat, this.cam)
       this.world.cull(this.cam)
-      this.mirror.update(this.display, this.hero.pos)
+      if (!this.run.active) this.mirror.update(this.display, this.hero.pos)
       this.fx.tick(dt, this.hero, !this.menu && this.combat.swinging, this.combat.infusion > 0)
     }
     this.calibrator?.draw(dt)
@@ -643,6 +673,7 @@ class Game {
     this.display.render(this.hero.pos, this.fx.impact, Math.min(1, this.combat.pulse * 3), this.combat.eye)
   }
   dispose() {
+    this.run.leave()
     this.disposed = true
     this.passages.reset()
     this.stonework.clear()

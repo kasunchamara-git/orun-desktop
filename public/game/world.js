@@ -1,3 +1,4 @@
+import { canopyPass, roadGarden, courtGarden } from './scenery.js'
 import { court } from './precincts.js'
 import { nearbySet } from './covenants.js'
 import { cutPass, settle, fallWater } from './ravine.js'
@@ -43,7 +44,9 @@ export class World {
     this.lamps = []
     const mat = surfaceSet.mat
     this.m = {
-      plaster: mat('stone', 0xeddfbd),
+      plaster: mat('lime', 0xdacbb8),
+      ruin: mat('ruin', 0xb7bfa9),
+      litter: mat('litter', 0x99aa79),
       earthen: mat('stone', 0x995b38),
       slate: mat('stone', 0x4d5760),
       indigo: mat('leather', 0x1b5156),
@@ -67,7 +70,7 @@ export class World {
       red: mat('wood', 0x983d2e),
       fabric: mat('leather', 0x951911),
       brass: mat('leather', 0xd89146, 0.69),
-      roof: mat('stone', 0x354754, 0.39),
+      roof: mat('ceramic', 0x788584, 0.12),
       green: mat('wood', 0x759552),
       leaves: mat('leather', 0x80a04e),
       wall: mat('cliff', 0x9eaaad),
@@ -139,10 +142,12 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
     this.plots = plotDistricts(this)
   }
   height(x, z) {
+    if (this.run?.active) return this.run.height(x, z)
     if (this.under?.active) return this.under.height(x, z)
     return this.province.height(x, z)
   }
   hit(x, z, pad = 0.34, ignore = null, vault = false) {
+    if (this.run?.active) return this.run.hit(x, z, pad)
     if (this.under?.active) return this.under.hit(x, z, pad)
     if (this.passages?.door?.blocks(x, z, pad)) return true
     if (!this.province.safe(x, z)) return true
@@ -477,10 +482,12 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
       const next = along[index + 1] || [x, z - 40]
       const heading = index === -1 ? 0 : Math.atan2(x - next[0], z - next[1])
       town(this, t, x, z, id, heading, clearance)
+      courtGarden(this, t, x, z, id, heading)
     }
     for (const h of pr.hills) if (within(h.x, h.z)) summit(this, t, h)
     landscape(this, t, x0, z0, within)
     court(this, t, within)
+    canopyPass(this, t, within)
     if (Math.abs(x0 + 40) <= 40 && Math.abs(z0 + 40 - 4690) < 104) {
       cutPass(this, t, within)
       settle(this, t, within)
@@ -637,7 +644,8 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
           if (pr.sample(c.x, c.z, 1) > 4.8 && !this.seeds.some((a) => Math.hypot(a.x - c.x, a.z - c.z) < 4))
             district(this, t, c, heading, n)
         }
-        if ((n + s * 5) % 3 !== 0) this.lantern(t, o.x, o.y, o.z, true)
+        if (s === side) roadGarden(this, t, point, heading, n, s)
+        if ((n + s * 5) % 5 === 0) this.lantern(t, o.x, o.y, o.z, true)
         if (!main && n % 3) continue
         if (n % 4 === 0) {
           const c = point(s * 6.7, 3.4)
@@ -680,6 +688,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
     }
   }
   restart() {
+    if (this.run?.active) return
     for (const t of this.tiles.values()) {
       detach(t.root)
       t.ground.forEach((g) => g.dispose())
@@ -689,6 +698,7 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
     this.stream(this.state.player)
   }
   stream(pos) {
+    if (this.run?.active) return this.run.stream(pos)
     const x = Math.floor(pos.x / W),
       z = Math.floor(pos.z / W),
       id = x + ':' + z
@@ -732,19 +742,42 @@ transformed.z+=uv.y*.21*sin(uv.y*6.+clock*2.4+instanceMatrix[3].x+uv.x*2.);`,
     if (this.eye && p.distanceToSquared(this.eye) < 1.4 && front.dot(this.front) > 0.997) return
     this.front = front
     this.eye = p.clone()
+    const frustum = new T.Frustum().setFromProjectionMatrix(
+      new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    const sphere = new T.Sphere()
     for (const t of this.tiles.values()) {
       for (const obj of t.root.children) {
         const { batch, range } = obj.userData
         if (!batch) continue
-        let count = 0
-        for (const mat of batch) {
+        let count = 0,
+          farCount = 0
+        const far = obj.distanceBatch
+        if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere()
+        const bounds = obj.geometry.boundingSphere
+        for (let i = 0; i < batch.length; i++) {
+          const mat = batch[i]
           const m = mat.elements
           const dx = m[12] - p.x,
             dz = m[14] - p.z
           if (dx * dx + dz * dz >= range * range) continue
           // Keep nearby shadow casters and large wall sections behind the camera.
           if (dx * front.x + dz * front.z < -25) continue
-          obj.setMatrixAt(count++, mat)
+          // Suppress sub-pixel leaf clumps, never large trees or landmarks.
+          const d2 = dx * dx + dz * dz
+          if (d2 > 250 && obj.geometry.userData.range < 30 && i % 3 === 2) continue
+          if (bounds && dx * dx + dz * dz > 121) {
+            sphere.copy(bounds).applyMatrix4(mat)
+            sphere.radius += 3.4 + 0.096 * Math.hypot(dx, dz)
+            if (!frustum.intersectsSphere(sphere)) continue
+          }
+          if (far && d2 > obj.userData.nearSquared) far.setMatrixAt(farCount++, mat)
+          else obj.setMatrixAt(count++, mat)
+        }
+        if (far) {
+          far.visible = farCount > 0
+          far.count = farCount
+          if (farCount) far.instanceMatrix.needsUpdate = true
         }
         obj.visible = !!count
         obj.count = count

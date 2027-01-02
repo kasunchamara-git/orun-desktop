@@ -1,3 +1,7 @@
+import { downloadPace } from './playtime.js'
+import { ledger, ledgerMap, testimony } from './ledger-ui.js'
+import { epilogue } from './depositions.js'
+import { elapsed, actOf, span } from './inquest.js'
 import { skillPanel, study, learned } from './discipline.js'
 import { daysLeft, districtAt, litRegion, prepare, endings } from './covenants.js'
 import { regionalPanel, veil, witnesses, loadouts } from './atlas.js'
@@ -65,6 +69,25 @@ export class UI {
       return
     }
     switch (id) {
+      case 'pace':
+        downloadPace(j.data)
+        break
+      case 'district':
+        if (!g.run.active && actOf(+n) <= j.seal && j.locations[+n]) {
+          j.mark(j.locations[+n], g.pr.data.sites[+n][2])
+          g.course = []
+          g.resume()
+        }
+        break
+      case 'withdraw':
+        if (g.run.active) g.run.exit()
+        break
+      case 'tone':
+        g.run.input(+n)
+        break
+      case 'give':
+        g.run.entrust(+n)
+        break
       case 'continue':
         g.begin()
         break
@@ -75,7 +98,7 @@ export class UI {
         g.begin(true)
         break
       case 'level':
-        j.newGame(+n)
+        j.newGame(+n, true)
         j.data.approach = true
         j.save()
         g.world.restart()
@@ -241,8 +264,19 @@ export class UI {
       resume = btn('Return to the road', 'back', 'primary')
     let html = ''
     switch (mode) {
+      case 'Resonance':
+        html = this.card(
+          g.run.task.kind === 'valve' ? 'The water lock' : 'The bronze chimes',
+          g.run.title,
+          g.run.puzzle(btn),
+          back,
+        )
+        break
+      case 'Testimony':
+        html = this.card('A name restored', g.run.title, testimony(g.run, btn), back)
+        break
       case 'Home':
-        html = `<div class="logo"><span class="seal">雨</span><div class="brand">ORUN　 /　 RAIN SCHOOL　 ·　 0.12</div></div>
+        html = `<div class="logo"><span class="seal">雨</span><div class="brand">ORUN　 /　 THE HUNDRED NAMES　 ·　 0.13</div></div>
       <h1>The Debt<br><i>of Rain</i></h1><p>Every storm costs a memory.</p><div class="actions">
       ${d.active ? btn(d.ending ? 'Roam the province' : 'Continue　 /　' + num(Math.min(10, d.chapter + 1)) + ' <span>◆</span>', 'continue', 'primary wide') : ''}
       ${btn(d.active ? 'New journey' : 'Begin the journey <span>◆</span>', 'start', d.active ? 'wide' : 'primary wide')}
@@ -253,7 +287,7 @@ export class UI {
         html = this.card(
           'Choose your oath',
           'THE ROAD NORTH',
-          `<p>${d.active ? 'Choosing a new oath replaces this journey. Your endings and record remain.' : 'Ten seals hold the old canals shut. The north road leads to the Crown Sluice.'}</p>`,
+          `<p>${d.active ? 'Choosing a new oath replaces this journey. Your endings and record remain.' : 'Ten seals hold the old canals shut. The north road leads to the Crown Sluice.'}</p><p>Recover eight testimonies in each province to face its keeper. Choose which houses inherit the records and their strength.</p>`,
           [
             'Apprentice　 /　 Slower strikes',
             'Keeper　 /　 The intended challenge',
@@ -267,7 +301,7 @@ export class UI {
         html = this.card(
           'A storm for a memory',
           'ACT I　 /　 THE COPPER STEPS',
-          `<p>It has rained for the first time in seven years. This morning a potter forgot how to make a cup. The bells have taken another payment.</p><p>“I hid the stolen skills in my weaving, Kesara. Hold the steps until morning. Whatever you hear, do not pull me up.”</p><div class="sub">Ila　 /　 Your sister</div><p>Follow the lanterns to the market. Take the bridge or look behind the falls on your left. Past the bell, the jade arrow leads underground. Press ${keyName(g.input.keys.interact)} to take the key on the west bench and free Sen. Open the journal with ${keyName(g.input.keys.journal)} to find the other stories.</p>`,
+          `<p>It has rained for the first time in seven years. This morning a potter forgot how to make a cup. The bells have taken another payment.</p><p>“I hid the stolen skills in my weaving, Kesara. Hold the steps until morning. Whatever you hear, do not pull me up.”</p><div class="sub">Ila　 /　 Your sister</div><p>Follow the lanterns to the market. Take the bridge or look behind the falls on your left. Past the bell, the jade arrow leads underground. Press ${keyName(g.input.keys.interact)} to take the key on the west bench and free Sen. Stand at the village centre and enter the watch courts. Track the first eight accounts with ${keyName(g.input.keys.journal)}.</p>`,
           btn('Take the road', 'continue', 'primary'),
         )
         break
@@ -283,7 +317,7 @@ export class UI {
         html = this.card(
           'The bell tolls',
           g.trial ? 'ENDLESS TRIAL' : 'A MEMORY LOST',
-          `<p>${g.trial ? 'Keepers defeated　' + g.trialCount : 'Return to your last shrine. Defeated enemies and collected items stay recorded.'}</p>`,
+          `<p>${g.run.active ? 'Resume from the last completed court. Fallen guards stay dead.' : g.trial ? 'Keepers defeated　' + g.trialCount : 'Return to your last shrine. Defeated enemies and collected items stay recorded.'}</p>`,
           btn('Try again', 'retry', 'primary') + btn('Title screen', 'home'),
         )
         break
@@ -326,6 +360,7 @@ export class UI {
           'DAWN　 /　 ' + d.ends.length + ' OF 8 ENDINGS',
           '<p>' +
             end.story +
+            (d.longRoad ? '</p><p>' + epilogue(d) + '</p><p>Journey time · ' + elapsed(d.played) : '') +
             '</p>' +
             (d.passages.loom === 4
               ? '<p>Sen counts the strokes of a shuttle. Tavi taps the same rhythm against your wrist.</p>'
@@ -358,12 +393,13 @@ export class UI {
     const scroll = root.querySelector('.scroll')
     if (scroll) scroll.scrollTop = offset
     if (mode === 'Wardrobe') g.calibrator = new Calibrator(g)
-    if (mode === 'Map' && !g.under.active) this.map()
+    if (mode === 'Map' && !g.under.active && !g.run.active) this.map()
   }
   page(mode) {
     const g = this.g,
       j = g.j,
       d = j.data
+    if (g.run.active && (mode === 'Map' || mode === 'Journal')) return ledgerMap(g.run, btn)
     if (g.under.active && mode === 'Map') return g.under.mapHTML(btn)
     if (g.under.active && mode === 'Journal') return g.under.journal(btn)
     if (pages[mode]) {
@@ -457,11 +493,12 @@ export class UI {
     if (mode === 'Map')
       return (
         regionalPanel(g, this.region, btn) +
-        `<div class="mapgrid"><canvas id="atlas" width="940" height="940"></canvas><div><div class="sub">10 × 10 km　 /　 North up</div><h3 id="site">${g.area}</h3><p id="history">Hover over a landmark for its name. Click to pin a destination. Select a lit shrine to travel for one pass. Discover bells and records for two passes each. Open a sealed cache for one.</p><p>Pale rings　Hands of Orun<br>Gold rings　Memories<br>Red dots　Patrols<br>Jade diamonds　Shrines<br>White arrow　Kesara<br>Amber peaks　Summits ${d.summits.length}/100</p><div id="routeHint" class="sub">${j.pin ? 'Pinned　' + j.pinTitle : 'Target　' + j.objective}</div>${btn('Clear pin', 'clear')}<div id="warp"></div><p>Use ${keyName(g.input.keys.wind)} to follow roads outside combat. Cross wild ground by hand.</p></div></div>`
+        `<div class="mapgrid"><canvas id="atlas" width="940" height="940"></canvas><div><div class="sub">10 × 10 km　 /　 North up</div><h3 id="site">${g.area}</h3><p id="history">Hover over a landmark for its name. Click to pin a destination. Select a lit shrine to travel for one pass. Discover bells and records for two passes each. Open a sealed cache for one.</p><p>Orange rings　Testimony<br>Pale rings　Hands of Orun<br>Gold rings　Memories<br>Red dots　Patrols<br>Jade diamonds　Shrines<br>White arrow　Kesara<br>Amber peaks　Summits ${d.summits.length}/100</p><div id="routeHint" class="sub">${j.pin ? 'Pinned　' + j.pinTitle : 'Target　' + j.objective}</div>${btn('Clear pin', 'clear')}<div id="warp"></div><p>Use ${keyName(g.input.keys.wind)} to follow roads outside combat. Cross wild ground by hand.</p></div></div>`
       )
     const count = d.kills.filter((i) => i >= 10 && i < 60).length
     return `<div class="sub">SEALS ${d.chapter}/10　 ·　 PATROLS ${count}/50　 ·　 SHRINES ${d.shrines.length}/30　 ·　 PLACES ${d.visited.length}/100</div>
   <h3>${g.trial ? 'Endless trial' : j.objective}</h3><p>${j.seal < 10 ? j.pr.legend.lore[j.seal] : 'The canals run again. Search for the last memories.'}</p>
+  ${g.trial ? '' : ledger(g, btn)}
   ${g.trial ? '' : witnesses(g, btn)}
   ${g.under.journal(btn)}
   <div class="sub">Hands of Orun　 /　 ${g.passages.list().filter((q) => q.done).length} of 5</div>
@@ -548,11 +585,15 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
         if (!d.memories.includes(i)) dot(p, '#ffc672', 9, 'ring')
       })
       j.enemies.forEach((e) => {
-        if (!d.kills.includes(e.id) && (!e.story || e.id === j.seal))
+        if (!d.kills.includes(e.id) && (!e.story || (e.id === j.seal && j.outstanding < 0)))
           dot(e.pos, e.story ? '#ffad53' : '#ff5632', e.story ? 16 : 4, e.story ? 'ring' : 'dot')
       })
       for (const q of g.passages.list()) if (!q.done) dot(q.pos, '#e9ecff', 11, 'ring')
       veil(ctx, j, screen, dot)
+      if (d.longRoad)
+        j.locations.forEach((p, i) => {
+          if (actOf(i) === d.chapter && d.testimony[i] == null) dot(p, '#f4a566', 10, 'ring')
+        })
       if (j.pin) dot(j.pin, '#fff', 18, 'ring')
       dot(g.hero.pos, 'white', 9, 'arrow')
     }
@@ -622,18 +663,38 @@ ${(q.type === 'chest' ? d.treasures : d.missions).includes(q.id) ? 'Complete' : 
     ]
       .filter(Boolean)
       .join('　')
+    $('hud').classList.toggle(
+      'roaming',
+      !c.engaged && !f && !g.trial && !c.shield && !c.move && !c.eye && !g.run.active,
+    )
     $('north').hidden = !!f
     $('place').textContent = g.area
     const under = g.under.active,
-      goal = under ? g.under.marker : j.goal
-    $('distance').textContent = Math.round(dist(h.pos, under ? g.under.goal.pos : goal)) + ' m'
+      goal = g.run.active ? g.run.guidePos : under ? g.under.marker : j.goal
+    $('distance').textContent =
+      Math.round(
+        g.run.active
+          ? dist(h.pos, g.run.marker) + Math.max(0, g.run.routeLength - span)
+          : dist(h.pos, under ? g.under.goal.pos : goal),
+      ) + ' m'
     $('needle').style.transform = 'rotate(' + -delta(angle(h.pos, goal) - g.yaw) + 'rad)'
     $('tracker').innerHTML =
       `<small>${g.trial ? 'TRIAL　' + g.trialCount : 'SEALS　' + num(d.chapter) + ' / 10 · ' + daysLeft(d) + ' DAYS'}</small>${g.trial ? 'Survive' : j.objective}<em>${kn('journal')}　Journal　　 ${kn('map')}　Map　　 ${kn('arsenal')}　Arsenal</em>`
     if (under)
       $('tracker').innerHTML =
         `<small>RAINWORKS　 ${g.under.done.length} / 4</small>${g.under.title}<em>${kn('map')}　Map　　 ${kn('wind')}　Follow route</em>`
-    const q = under || h.pos.z > 4656 ? null : g.passages.local
+    if (g.run.active)
+      $('tracker').innerHTML =
+        '<small>TESTIMONY　' +
+        Math.min(10, g.run.record.step + 1) +
+        ' / 10</small>' +
+        g.run.objective +
+        '<em>' +
+        kn('map') +
+        '　Map　　 ' +
+        kn('wind') +
+        '　Follow route</em>'
+    const q = g.run.active || under || h.pos.z > 4656 ? null : g.passages.local
     const objective = $('passage')
     objective.hidden = !q || q.done || c.engaged || g.trial
     if (!objective.hidden) {

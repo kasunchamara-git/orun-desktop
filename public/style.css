@@ -1084,3 +1084,128 @@ kbd {
     grid-template-columns: 1fr;
   }
 }
+
+/* Leave the central sight line open while travelling. */
+#arts,
+#fieldKit,
+#loadout,
+#tracker,
+.vitals {
+  transition:
+    opacity 0.3s,
+    transform 0.32s ease;
+}
+#hud.roaming #arts,
+#hud.roaming #fieldKit,
+#hud.roaming #slots {
+  opacity: 0;
+}
+#hud.roaming #tracker {
+  opacity: 0.69;
+}
+#hud.roaming #loadout {
+  opacity: 0.74;
+  transform: translateY(1rem);
+}
+#hud.roaming .vitals {
+  transform-origin: top left;
+  transform: scale(0.83);
+  opacity: 0.86;
+}
+.casebook {
+  margin: 1rem 0;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid #c3a26955;
+  border-left: 3px solid #b94634;
+  background: linear-gradient(100deg, #162c2c96, #10151559);
+}
+.casebook summary {
+  cursor: pointer;
+  color: #d9bf8c;
+  padding: 0.52rem 0.25rem;
+}
+.register {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+.register button,
+.ledger-pick {
+  margin: 0;
+  text-align: left;
+}
+.ledger-pick {
+  display: block;
+  width: 100%;
+  margin: 0.36rem auto;
+  font-size: 1rem;
+}
+.ledger-pick small {
+  display: block;
+  font:
+    0.79rem/1.35 'Barlow Condensed',
+    sans-serif;
+  color: #b8d6cd;
+}
+.court-map {
+  display: grid;
+  grid-template-columns: 5fr 4fr;
+  align-items: start;
+  gap: 4%;
+  padding: 1rem;
+}
+.court-map svg {
+  width: 100%;
+  max-height: 50vh;
+  background: radial-gradient(#243a37a6, #080e0ebf);
+  border: 1px solid #c3a2694d;
+}
+.pace table {
+  width: 100%;
+  border-collapse: collapse;
+  font:
+    1rem 'Barlow Condensed',
+    sans-serif;
+}
+.pace th,
+.pace td {
+  text-align: right;
+  padding: 0.32rem 0.67rem;
+  border-bottom: 1px solid #8c784442;
+}
+.pace th:first-child,
+.pace td:first-child {
+  text-align: left;
+}
+.pace th {
+  color: #e1c279;
+}
+
+.writ {
+  margin: 0.85rem 0;
+  padding: 0.85rem 1rem;
+  border-left: 2px solid #a94b35;
+  background: linear-gradient(to right, #20343399, transparent);
+}
+.writ p {
+  margin: 0.35rem 0;
+  font-size: 1rem;
+}
+.writ summary {
+  cursor: pointer;
+  color: #dec089;
+}
+.writ small {
+  display: block;
+  font:
+    0.96rem 'Barlow Condensed',
+    sans-serif;
+  color: #b5cac9;
+  margin: 0.46rem 0;
+}
+
+.court-map svg {
+  position: sticky;
+  top: 1rem;
+}

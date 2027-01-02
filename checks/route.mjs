@@ -342,3 +342,176 @@ for (const [, , branch] of paths) {
   assert.equal(academy.data.bag[3], 0)
 }
 console.log('All three skill paths, tuition, trial isolation and bell refunds verified')
+
+// Walk both sides of every doorway, including the last row in each region.
+{
+  const { districtPlan, row, quota, span, pending, actOf, blocked, pathTo, cellAt } =
+    await import('../public/game/inquest.js')
+  const { accounts, chapters } = await import('../public/game/depositions.js')
+  assert.equal(new Set(accounts).size, 100)
+  const next = new Journey(pr)
+  next.newGame(1, true)
+  const records = []
+  const orders = new Set()
+  let detours = 0
+  let doors = 0,
+    stages = 0
+  for (let act = 0; act < chapters.length; act++) {
+    next.data.chapter = act
+    assert.equal(pending(next.data).length, 10)
+    for (const [k, id] of row(act).entries()) {
+      assert.equal(actOf(id), act)
+      const centre = next.locations[id]
+      w.stream(centre)
+      assert(!w.hit(centre.x, centre.z), 'Entrance blocked ' + id)
+      const p = districtPlan(id, centre.z)
+      assert.deepEqual(p.steps, districtPlan(id, next.locations[id].z).steps)
+      const { cells, foes, steps, spine } = p
+      orders.add(steps.map((s) => s.kind).join(' '))
+      if (act > 0) {
+        const exhibit = cells[p.evidence.room]
+        assert(exhibit.exhibit && !exhibit.cache)
+        if (exhibit.mile == null) detours++
+        assert.equal(steps[p.evidence.stage].kind !== 'seal', true)
+      }
+      assert.equal(new Set(steps.map((n) => n.room)).size, 10)
+      for (const c of cells) {
+        for (const n of c.links) {
+          assert(cells[n].links.includes(c.id))
+          if (n < c.id) continue
+          doors++
+          for (let m = 0; m <= span * 2; m++) {
+            const q = c.pos.clone().lerp(cells[n].pos, m / (span * 2))
+            assert(!blocked(p, q.x, q.z, 0.52), 'Blocked arch ' + id + ' / ' + c.id)
+          }
+        }
+        assert(pathTo(p, p.start, c.id).length)
+        assert.equal(cellAt(p, c.pos.x, c.pos.z), c)
+      }
+      let prev = p.start,
+        meters = 0
+      for (const s of steps) {
+        const evidence = steps[p.evidence?.stage] === s ? p.evidence.room : null
+        for (const target of [evidence, s.escort, s.room]) {
+          if (target == null) continue
+          const path = pathTo(p, prev, target)
+          assert(
+            path.length >= (target === prev && prev === evidence ? 1 : 2),
+            'Unreachable or overlapping ' + id + ' / ' + s.kind,
+          )
+          meters += (path.length - 1) * span
+          prev = target
+        }
+        for (const idx of s.guards) assert.equal(foes[idx].room, s.room)
+        stages++
+      }
+      for (const f of foes) assert(!blocked(p, f.pos.x, f.pos.z))
+      records.push({
+        id,
+        meters,
+        rooms: cells.length,
+        patrol: foes.filter((f) => spine.includes(f.room)).length,
+      })
+      if (k < quota) next.data.testimony[id] = id % 4
+      assert.equal(next.outstanding < 0, k + 1 >= quota)
+    }
+  }
+  console.log(orders.size, 'distinct stage orders and', detours, 'evidence branches')
+  assert.equal(orders.size, 100)
+  assert.equal(detours, 90)
+  const mandatory = chapters.flatMap((_, act) =>
+    records
+      .filter((r) => actOf(r.id) === act)
+      .sort((a, b) => a.meters - b.meters)
+      .slice(0, quota),
+  )
+  console.log(
+    'Testimony campaign',
+    stages,
+    'stages,',
+    doors,
+    'doorways,',
+    records.reduce((n, r) => n + r.rooms, 0),
+    'courts.',
+  )
+  console.log(
+    'Shortest marked routes for eight districts per seal',
+    mandatory.reduce((n, r) => n + r.meters, 0),
+    'metres,',
+    mandatory.reduce((n, r) => n + r.patrol, 0),
+    'hostile placements. Route measurements do not establish playtime.',
+  )
+}
+{
+  const { countPlay, paceReport } = await import('../public/game/playtime.js')
+  const { captains, phrase } = await import('../public/game/bosses.js')
+  const { patrons, epilogue } = await import('../public/game/depositions.js')
+  const fresh = new Journey(pr)
+  fresh.newGame(1, true)
+  const game = {
+    j: fresh,
+    trial: false,
+    combat: {},
+    passages: {},
+    run: {},
+    course: [],
+    input: { down: new Set(['forward']) },
+  }
+  countPlay(game, 1, false)
+  countPlay(game, 1, true)
+  game.menu = 'Map'
+  countPlay(game, 1, false)
+  game.menu = ''
+  game.run.active = true
+  countPlay(game, 0.5, false)
+  game.combat.engaged = true
+  countPlay(game, 0.25, false)
+  game.combat.engaged = false
+  game.input.down.clear()
+  game.inactive = 31
+  countPlay(game, 0.5, false)
+  fresh.data.ending = 'choice'
+  game.input.down.add('forward')
+  countPlay(game, 0.5, false)
+  assert.equal(fresh.data.played, 1.75)
+  assert.equal(paceReport(fresh.data).trim().split('\r\n')[1], 'A cloth of names,false,1.00,0.50,0.25,0,1.75')
+  assert.deepEqual(fresh.data.times[0], { road: 1, courts: 0.5, combat: 0.25, deaths: 0 })
+  for (let i = 0; i < 12; i++) fresh.data.testimony[i] = 0
+  assert.equal(patrons(fresh.data, 0), 12)
+  assert(epilogue(fresh.data).includes('patients'))
+  assert.equal(captains.length, 10)
+  for (let style = 0; style < 10; style++) {
+    const captain = { rec: { rank: true, style }, phase: 0 }
+    const before = phrase(captain)
+    captain.phase = 1
+    assert.notEqual(phrase(captain), before)
+  }
+  console.log(
+    'Journey clock, patron outcomes, regional captain phases and all 100 surface entrances verified.',
+  )
+}
+{
+  const { writ, credit } = await import('../public/game/writs.js')
+  const j = new Journey(pr)
+  j.newGame(1, true)
+  const actions = new Set()
+  for (let kind = 0; kind < 10; kind++) {
+    const plan = { kind, act: 0, id: kind + 90 }
+    const run = { active: true, plan, record: {}, g: { j, note() {}, sound: { fx() {} } } }
+    const { event, goal } = writ(plan)
+    actions.add(event)
+    credit(run, 'miss')
+    assert(!run.record.feats)
+    for (let i = 0; i < goal; i++) credit(run, event)
+    assert(run.record.paid)
+    credit(run, event)
+    assert.equal(run.record.feats, goal)
+    assert.equal(j.data.writs.length, kind + 1)
+  }
+  assert.equal(actions.size, 10)
+  assert.deepEqual(j.data.bag, [10, 10, 10, 30])
+  console.log('All ten optional combat writs and their one-time payouts verified.')
+}
+
+const { campaign } = await import('./campaign.mjs')
+campaign(pr)

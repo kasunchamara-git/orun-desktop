@@ -1,5 +1,11 @@
 # Asset guide
 
+## The Hundred Names 0.13
+
+The [credits](public/assets/notices/credits.txt) list nine new CC0 model sources and four material sets. The new models are locally simplified GLBs with separate leaf masks where needed. The four surface sets contain albedo, OpenGL normals, roughness and occlusion. No pack download is needed for these assets.
+
+The optional `lod` sidecar replaces only the triangle indices beyond the `near` distance in metres. The two draws share vertex attributes and textures. For a new model remove both fields until a matching index file exists. See the [field guide](Design/The-Hundred-Names.md#how-it-fits-together) for the encoding.
+
 ## Heron Cut 0.11
 
 See [asset origins and licences](public/assets/notices/credits.txt) for the local Poly Haven scans and JPEG maps. Nine simplified models add a rock face, moss-covered rocks, grasses, roots, bark, casks, buckets, pottery and crates. They share the prop loader with the existing glTF collection. The four cutout foliage entries use a separate grayscale mask. A low texture cap limits the full-resolution surface maps. The optional court pack is unchanged.

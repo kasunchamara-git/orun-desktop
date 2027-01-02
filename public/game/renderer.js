@@ -20,7 +20,7 @@ uniform bool bloom,vignette,aa;
 uniform float hit,pulse,clock,ink;
 uniform sampler2D depth;
 uniform vec2 lens;
-uniform vec3 up;
+uniform vec3 up, sunlight;
 uniform float quality;
 vec3 viewPosition(vec2 uv){
  float z=.064*315./max(.064,315.-texture2D(depth,uv).r*314.936);
@@ -68,6 +68,20 @@ void main(){
  vec2 uv=vUv;
  vec3 col=aa?ApplyFXAA(tDiffuse,resolution,uv).rgb:texture2D(tDiffuse,uv).rgb;
  col=rainLight(col,uv);
+ // Integrate the sky visibility along the projected key light. The depth ramp
+ // keeps foreground silhouettes crisp and fades beams as the camera turns.
+ if(quality>.5 && sunlight.z<-.04){
+   vec2 target=.5+sunlight.xy/(max(.12,-2.*sunlight.z)*lens);
+   vec2 stepUv=normalize(target-uv+.00001)*.016;
+   float t=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+   float visible=0.;
+   for(int i=0;i<18;i++){
+      vec2 coord=uv+stepUv*(float(i)+t);
+      if(any(greaterThan(abs(coord-.5),vec2(.5)))) break;
+      visible+=smoothstep(19.,62.,-viewPosition(coord).z)*(1.-float(i)/19.);
+   }
+   col+=vec3(.95,1.,.88)*visible*.018*smoothstep(.04,.49,-sunlight.z)*smoothstep(1.,14.,-viewPosition(uv).z);
+ }
  if(bloom)col+=.42*texture2D(glowTex,uv).rgb;
  if(hit>.001){
  vec2 d=(uv-.5)*hit*.024;
@@ -80,7 +94,7 @@ void main(){
  }
  if(ink>0.)col=mix(col,vec3(dot(col,vec3(.3,.59,.11)))*vec3(.38,1.,1.15),.56*min(1.,ink*3.));
  float luma=dot(col,vec3(.2126,.7152,.0722));
- col=mix(vec3(luma),col,.94);
+ col=mix(vec3(luma),col,.87);
  col*=mix(vec3(.85,.947,1.01),vec3(1.08,1.015,.94),smoothstep(.01,.45,luma));
  col*=.98+.04*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+clock)*43758.5);
  if(vignette)col*=1.-.34*smoothstep(.14,.75,length(uv-.5));
@@ -114,16 +128,16 @@ export class Renderer {
     scene.background = new T.Color(0x758585)
     scene.fog = new T.FogExp2(0x758585, 0.024)
     scene.environment = sky
-    scene.environmentIntensity = 0.39
+    scene.environmentIntensity = 0.31
     this.sky = daylight(scene.fog.color)
     scene.add(this.sky)
-    const sun = (this.sun = new T.DirectionalLight(0xffebc9, 2.67))
+    const sun = (this.sun = new T.DirectionalLight(0xffeed4, 3.36))
     sun.shadow.bias = -0.00034
     sun.shadow.normalBias = 0.032
     sun.shadow.radius = 2
     Object.assign(sun.shadow.camera, { top: 21, bottom: -21, left: -21, right: 21, near: 1, far: 88 })
     sun.shadow.camera.updateProjectionMatrix()
-    scene.add(sun, sun.target, new T.HemisphereLight(0xd7eeff, 0x727d65, 0.71))
+    scene.add(sun, sun.target, new T.HemisphereLight(0xd7eeff, 0x738569, 0.59))
     this.rim = new T.PointLight(0x9dd6fc, 3.9, 6, 1.8)
     scene.add(this.rim)
     const hdr = r.extensions.has('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType
@@ -151,6 +165,7 @@ export class Renderer {
         depth: this.base.depthTexture,
         lens: new T.Vector2(),
         up: V(),
+        sunlight: V(),
         quality: 1,
         glowTex: this.y.texture,
         hit: 0,
@@ -199,7 +214,7 @@ export class Renderer {
   }
   render(p, hit, pulse = 0, ink = 0) {
     if (!this.interior) {
-      const area = biome(p.z)
+      const area = this.districtFog || biome(p.z)
       this.scene.background.lerp(new T.Color(area.fog), this.lastArea === area.id ? 0.07 : 0.46)
       this.lastArea = area.id
       this.scene.fog.color.copy(this.scene.background)
@@ -242,6 +257,7 @@ export class Renderer {
     }
     const m = cam.projectionMatrix.elements
     this.mix.uniforms.lens.value.set(1 / m[0], 1 / m[5])
+    this.mix.uniforms.sunlight.value.subVectors(sun.position, p).transformDirection(cam.matrixWorldInverse)
     this.mix.uniforms.up.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse)
     quad.material = this.mix
     this.mix.uniforms.hit.value = this.cfg.chroma ? hit : 0

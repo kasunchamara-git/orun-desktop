@@ -1,3 +1,4 @@
+import { pending } from './inquest.js'
 import { stories, fieldFoes, elapse } from './covenants.js'
 import { casting } from './cast.js'
 import { read, store, at, dist, angle, nearest } from './core.js'
@@ -9,6 +10,13 @@ export const prices = [
 ]
 export const blank = () => ({
   chapter: 0,
+  longRoad: false,
+  testimony: {},
+  writs: [],
+  ledgers: {},
+  inside: null,
+  played: 0,
+  times: [],
   lessons: [],
   approach: false,
   school: -1,
@@ -164,8 +172,15 @@ export class Journey {
   get seal() {
     return this.data.chapter
   }
+  get outstanding() {
+    const ids = pending(this.data)
+    if (!ids.length) return -1
+    const p = this.player || this.locations[95]
+    return ids.reduce((best, id) => (dist(this.locations[id], p) < dist(this.locations[best], p) ? id : best))
+  }
   get goal() {
     if (this.pin) return this.pin
+    if (this.outstanding >= 0) return this.locations[this.outstanding]
     if (this.seal < 10) return this.enemies[this.seal].pos
     return (
       nearest(
@@ -175,6 +190,7 @@ export class Journey {
     )
   }
   get objective() {
+    if (!this.pin && this.outstanding >= 0) return this.pr.data.sites[this.outstanding][2] + ' · Testimony'
     return this.pin
       ? this.pinTitle
       : this.seal < 10
@@ -190,9 +206,9 @@ export class Journey {
   save() {
     this.writable = store('journey', this.data)
   }
-  newGame(level) {
+  newGame(level, longRoad = false) {
     const { record, ends } = this.data
-    this.data = { ...blank(), difficulty: level, record, ends, active: true }
+    this.data = { ...blank(), longRoad, difficulty: level, record, ends, active: true }
     this.broken.clear()
     this.pin = null
     this.save()

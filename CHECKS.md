@@ -2,6 +2,16 @@
 
 This build was exercised on Linux in Chromium with WebGL2 software rendering. The browser test harness inspected actual WebGL output, console messages and network responses. Hardware frame rate, controller support, mobile devices and external hosting were outside the test scope. Play with mouse and keyboard.
 
+## The Hundred Names 0.13 · Local candidate
+
+- `npm run build` verified 256 local dependencies including the seven distance index buffers. This copy of `public` has 277 files, 249.6 MiB total. External regional packs and HD Stonework were absent.
+- `npm test` checked 100 surface entrances, 11,633 generated cells, 11,667 traversable links, 100 distinct sequences, 90 evidence branches, one-time combat writ rewards, the active-play clock and CSV formatting. The scripted campaign test used the real objective and progression code with controlled state, reached a valid ending after 800 required stages and ten boss handoffs, then resolved 200 optional stages. It stubs movement and rendering and supplies combat victories.
+- Taking the eight shortest marked district routes in each chapter gave 159,456 metres between marked cell centres and 2,565 enemy placements on their main paths. These are generator diagnostics. They are neither mandatory kill counts nor human timing measurements.
+- `npm run test:browser` passed 318 base checks and 50 district checks in Chromium with SwiftShader. The browser harness covered a rendered district, an escort crossing turns, a completed testimony, boss access, chapter-two evidence, saved progress, loadout selection, puzzles, the journal report control and returning to the previous rules. No console errors or HTTP failures were observed. Some checks relocate characters and apply controlled damage.
+- The manual scene comparison used the player camera at Heron Cut, the bridge, market and selected later courts. The opening camera submitted approximately 2.0 million triangles after culling and distance meshes. This is a count from the base render pass, not a frame rate. Repeating architecture and transitions between levels of detail remain visible in places.
+- `npm run setup` produced an unsigned Windows x64 standard installer locally using NSIS 3.11 and the pinned Electron archive. The file is 371,729,950 bytes. SHA-256 was `120e6b6179a5ba65283cb5bf98837e1b96b8385814fb083d68458082e3944671`. Archive testing passed. After extraction, all public files, the desktop entry point, icon and server matched this checkout byte for byte. Source and extracted servers each returned matching index, modules, manifest, distance indices and a 48-byte terrain range with HTTP 206 on 5173 and 5174.
+- Windows installation and launch, real desktop GPU performance, sustained human playtime and final art approval remain unverified. The playtest contains a duration report in **N → Journey time**. See [the field guide](Design/The-Hundred-Names.md#measuring-pace) for the protocol. The setup executable is a local build product under `release/standard` and is excluded from Git.
+
 ## Rain School 0.12
 
 - `npm run build` verified 208 local dependencies and 229 public files totalling 189.0 MiB.

@@ -1,3 +1,4 @@
+import { addDistanceMeshes } from './distance.js'
 import { unpack } from './footwork.js'
 import { fallbackRoles } from './cast.js'
 import * as T from 'three'
@@ -215,15 +216,26 @@ export async function loadAssets(progress) {
               mat.alphaToCoverage = false
               mat.onBeforeCompile = (shader) => {
                 shader.uniforms.gust = rainTime
+                shader.fragmentShader =
+                  'varying vec3 foliageTone;\n' +
+                  shader.fragmentShader.replace(
+                    '#include <map_fragment>',
+                    '#include <map_fragment>\n diffuseColor.rgb *= foliageTone;',
+                  )
                 shader.vertexShader =
-                  'uniform float gust;\n' +
+                  'uniform float gust; varying vec3 foliageTone;\n' +
                   shader.vertexShader.replace(
                     '#include <begin_vertex>',
                     `
                 #include <begin_vertex>
                 #ifdef USE_INSTANCING
                 vec2 patchPos=instanceMatrix[3].xz;
-                float lean = smoothstep(0.,1.,max(position.y,0.)* ${key === 'hemlock' ? '.11' : '5.'});
+                float tint=fract(sin(dot(patchPos,vec2(4.22,1.13)))*402.1);
+                float rust=smoothstep(2360.,2560.,patchPos.y)*(1.-smoothstep(3480.,3730.,patchPos.y));
+                foliageTone=mix(vec3(.69,.81,.6),vec3(3.65,.17+.56*tint,.14),rust);
+                foliageTone=mix(foliageTone,vec3(1.48,1.52,2.18),1.-smoothstep(-4200.,-3600.,patchPos.y));
+                foliageTone*=.74+.36*tint;
+                float lean = smoothstep(0.,1.,max(position.y,0.)* ${key === 'elder' ? '.07' : key === 'willow' ? '.42' : key === 'hemlock' ? '.11' : '5.'});
                 transformed.x+=lean*(.018*sin(1.75*gust+dot(patchPos,vec2(.5,.27)))+.009*sin(3.5*gust+position.y*4.));
                 #endif`,
                   )
@@ -234,6 +246,15 @@ export async function loadAssets(progress) {
             mat.transparent = false
           }
           const range = {
+            elder: 48,
+            willow: 39,
+            lichen: 34,
+            bracken: 24,
+            sedge: 21,
+            stump: 35,
+            bluff: 85,
+            tangle: 27,
+            fallen: 45,
             shale: 106,
             gravel: 20,
             runner: 24,
@@ -253,8 +274,9 @@ export async function loadAssets(progress) {
           parts.push({ geo: obj.geometry, mat, transform: obj.matrixWorld.clone() })
         }
       })
+      if (m.lod) await optional(m.lod, async (path) => addDistanceMeshes(parts, await get(path), m.near))
       assets.props[key] = { parts, scale: m.scale || 1, surface: m.surface }
-    }, !['fern', 'idol', 'cliff', 'crag', 'pine', 'tree', 'shale', 'hemlock', 'mossRock', 'roots', 'tussock'].includes(key))
+    }, !['elder', 'willow', 'lichen', 'bracken', 'bluff', 'fern', 'idol', 'cliff', 'crag', 'pine', 'tree', 'shale', 'hemlock', 'mossRock', 'roots', 'tussock'].includes(key))
   for (const key of new Set([
     ...Object.keys(manifest.surfaces),
     'stone',
@@ -408,13 +430,14 @@ export function surfaces(a) {
 
       m.roughness = 0.92
     }
-    if (['paving', 'stone', 'wood', 'gate', 'earth', 'mud'].includes(key)) {
+    if (['paving', 'stone', 'wood', 'gate', 'earth', 'mud', 'ruin', 'lime', 'ceramic'].includes(key)) {
       m.customProgramCacheKey = () => 'wet-' + key
       if (key === 'paving') m.normalScale.setScalar(1.02)
       m.onBeforeCompile = (s) => {
         s.uniforms.silt = { value: a.maps.earth?.[0] || a.maps.mud[0] }
         s.uniforms.wet = wet
         if (key === 'earth') {
+          s.uniforms.mulch = { value: a.maps.litter[0] }
           s.uniforms.scree = { value: a.maps.paving[0] }
           s.uniforms.screeNormal = { value: a.maps.paving[1] }
         }
@@ -433,7 +456,7 @@ export function surfaces(a) {
      #include <project_vertex>`,
           )
         s.fragmentShader =
-          (key === 'earth' ? 'uniform sampler2D scree,screeNormal;\n' : '') +
+          (key === 'earth' ? 'uniform sampler2D scree,screeNormal,mulch;\n' : '') +
           'uniform sampler2D silt; uniform float wet,clock,rainForce; varying vec3 groundP;\n' +
           s.fragmentShader
             .replace(
@@ -470,7 +493,24 @@ export function surfaces(a) {
       `
           : ''
       }
-      float mask=.35+.21*sin(q.x*.86+sin(q.y*1.51))+.16*sin(q.y*1.12-.4*q.x)+.2*texture2D(roughnessMap,q*.09).g-variation*.67;
+      ${
+        key === 'earth'
+          ? `
+      vec2 dirt=q*.39+vec2(.031,.09)*stain.rb;
+      float verge=smoothstep(.078,.21,p+.036*(sin(q.x*.67+q.y*.51)+sin(q.y*.95))-.064*track);
+      diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(mulch,dirt).rgb*vec3(.62,.79,.56),verge*horizontal*.94);`
+          : ''
+      }
+      float canopy=smoothstep(.04,.18,texture2D(silt,q*.073+groundP.y*.031+clock*.00067).g);
+      diffuseColor.rgb*=mix(.64,1.18,canopy);
+      // Combine wind-broken puddle banks at three scales. Sinusoidal stripes
+      // are particularly noticeable when looking along a sloped courtyard.
+      vec2 rivulet=texture2D(silt,q*.088).rg;
+      vec2 drift=q+vec2(11.1,-7.4)*rivulet+stain.gr*1.47;
+      float basin=texture2D(roughnessMap,drift*.067).g;
+      float ruts=texture2D(silt,drift*.21).g;
+      float mask=.36+.42*(basin-.5)+.15*sin(drift.y*.71+.97*sin(drift.x))
+          +.093*sin(drift.x*1.13-drift.y*.31)-ruts*.46-variation*.31;
       float pool=smoothstep(.405,.515,mask+stain.g*.22)*horizontal;
       pool*=smoothstep(.90,.986,abs(faceN.y));
       float frost=(1.-smoothstep(25.,83.,distance(groundP.xz,vec2(194.,-4202.))))*smoothstep(.42,.86,faceN.y)*smoothstep(.05,.2,p+.075);
@@ -495,7 +535,7 @@ vec2 radial=fract(cell)-.5;
 float phase=fract(clock*1.72+fract(sin(dot(floor(cell),vec2(42.1,19.7)))*431.));
 float radius=length(radial);
 float ripple=sin(85.*(radius-phase*.52))*exp(-19.*abs(radius-phase*.52))*(1.-phase);
-normal=normalize(mix(normal,baseN,.84*pool)+mat3(viewMatrix)*vec3(radial.x,0.,radial.y)*ripple*.6*pool*rainForce*wet);`,
+normal=normalize(mix(normal,baseN,.71*pool)+mat3(viewMatrix)*vec3(radial.x,0.,radial.y)*ripple*.6*pool*rainForce*wet);`,
             )
       }
     }

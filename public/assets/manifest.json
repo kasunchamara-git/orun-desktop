@@ -44,6 +44,30 @@
       "normal": "surfaces/wooden_gate_nor_gl.jpg",
       "roughness": "surfaces/wooden_gate_Rough.jpg",
       "ao": "surfaces/wooden_gate_AO.jpg"
+    },
+    "ceramic": {
+      "albedo": "surfaces/grey_roof_tiles_02_Diffuse.jpg",
+      "normal": "surfaces/grey_roof_tiles_02_nor_gl.jpg",
+      "roughness": "surfaces/grey_roof_tiles_02_Rough.jpg",
+      "ao": "surfaces/grey_roof_tiles_02_AO.jpg"
+    },
+    "lime": {
+      "albedo": "surfaces/worn_mossy_plasterwall_Diffuse.jpg",
+      "normal": "surfaces/worn_mossy_plasterwall_nor_gl.jpg",
+      "roughness": "surfaces/worn_mossy_plasterwall_Rough.jpg",
+      "ao": "surfaces/worn_mossy_plasterwall_AO.jpg"
+    },
+    "ruin": {
+      "albedo": "surfaces/rabdentse_ruins_wall_Diffuse.jpg",
+      "normal": "surfaces/rabdentse_ruins_wall_nor_gl.jpg",
+      "roughness": "surfaces/rabdentse_ruins_wall_Rough.jpg",
+      "ao": "surfaces/rabdentse_ruins_wall_AO.jpg"
+    },
+    "litter": {
+      "albedo": "surfaces/forest_leaves_03_Diffuse.jpg",
+      "normal": "surfaces/forest_leaves_03_nor_gl.jpg",
+      "roughness": "surfaces/forest_leaves_03_Rough.jpg",
+      "ao": "surfaces/forest_leaves_03_AO.jpg"
     }
   },
   "props": {
@@ -145,6 +169,60 @@
     "runner": {
       "file": "models/pine_roots.glb",
       "scale": 1
+    },
+    "lichen": {
+      "file": "models/rock_moss_set_02.glb",
+      "scale": 1,
+      "lod": "models/rock_moss_set_02.lod",
+      "near": 14
+    },
+    "bluff": {
+      "file": "models/rock_face_01.glb",
+      "scale": 1,
+      "lod": "models/rock_face_01.lod",
+      "near": 19
+    },
+    "bracken": {
+      "file": "models/shrub_04.glb",
+      "scale": 1,
+      "mask": "models/shrub_04_Alpha.jpg"
+    },
+    "sedge": {
+      "file": "models/grass_medium_02.glb",
+      "scale": 1,
+      "mask": "models/grass_medium_02_Alpha.jpg"
+    },
+    "fallen": {
+      "file": "models/dead_tree_trunk_02.glb",
+      "scale": 1,
+      "lod": "models/dead_tree_trunk_02.lod",
+      "near": 17
+    },
+    "stump": {
+      "file": "models/tree_stump_01.glb",
+      "scale": 1,
+      "lod": "models/tree_stump_01.lod",
+      "near": 15
+    },
+    "tangle": {
+      "file": "models/root_cluster_02.glb",
+      "scale": 1,
+      "lod": "models/root_cluster_02.lod",
+      "near": 13
+    },
+    "willow": {
+      "file": "models/island_tree_03.glb",
+      "scale": 1,
+      "mask": "models/island_tree_03_leaves_alpha.jpg",
+      "lod": "models/island_tree_03.lod",
+      "near": 17
+    },
+    "elder": {
+      "file": "models/jacaranda_tree.glb",
+      "scale": 1,
+      "mask": "models/jacaranda_tree_leaves_alpha.jpg",
+      "lod": "models/jacaranda_tree.lod",
+      "near": 18
     }
   },
   "characters": {

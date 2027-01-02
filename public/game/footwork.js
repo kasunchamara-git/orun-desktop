@@ -52,7 +52,7 @@ export function locomotion(c, dt) {
   const v = g.travel()
   const sprint = g.input.down.has('step')
   let speed = c.shield ? 1.65 : c.crouch ? 2.35 : c.engaged ? 4.83 : path ? 31 : sprint ? 10 : 6.3
-  if (!g.under.active) speed = hike(c, v, speed, dt)
+  if (!g.run?.active && !g.under.active) speed = hike(c, v, speed, dt)
   else speed = Math.min(speed, 10)
   const target = v.multiplyScalar(speed)
   if (path || c.climbing) c.velocity.copy(target)

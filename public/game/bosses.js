@@ -12,7 +12,26 @@ const scores = [
   ['Eye of the storm', 'rb', 'nr', 'brd', 'rnr'],
   ['Sluice burst', 'nnb', 'bnr', 'nbnd', 'brnr'],
 ]
+// Regional captains fight in two tempos. The second phrase starts below half
+// health, after the current sequence has finished.
+export const captains = [
+  ['The turnkey', 'nbb', 'dnr', 'pull'],
+  ['Cinder moth', 'rb', 'bnr', 'echo'],
+  ['Copper tongue', 'nbd', 'dr', 'slag'],
+  ['The surgeon', 'bn', 'nbbr', 'thrust'],
+  ['The taxman', 'dn', 'bbd', 'brace'],
+  ['Choirmaster', 'nb', 'rnr', 'ring'],
+  ['Pale turnkey', 'nd', 'rrb', 'pull'],
+  ['Lock keeper', 'br', 'nbr', 'geyser'],
+  ['Ash pilgrim', 'nnr', 'bdb', 'echo'],
+  ['Standard bearer', 'bnr', 'dbr', 'ring'],
+]
 export function phrase(e) {
+  if (e.rec.rank) {
+    const [name, first, second] = captains[e.rec.style]
+    e.signature = name
+    return e.phase ? second : first
+  }
   const id = e.rec.id
   if (!e.rec.story) return e.archer ? 'nn' : e.rec.type === 'heavy' ? 'nbd' : e.step % 2 ? 'br' : 'nb'
   const score = scores[id]
@@ -20,6 +39,15 @@ export function phrase(e) {
   return score[1 + e.phase * 2 + (e.phrases++ % 2)]
 }
 export function telegraph(c, e) {
+  if (e.rec.rank && !e.string.length) {
+    const style = captains[e.rec.style][3]
+    e.aim = c.hero.pos.clone()
+    e.duration += 0.22
+    if (style === 'brace') e.armored = true
+    if (style === 'echo') c.fx.ghost(e)
+    if (style === 'pull' || style === 'thrust') c.fx.line(e.pos, e.aim, 0xfdb17a, e.duration)
+    if (e.attack === 'r') c.fx.ring(e.aim, 0xf9341a, 2.5, e.duration)
+  }
   if (!e.rec.story) return
   const id = e.rec.id
   if ((id === 0 || id === 7 || id === 9) && !e.string.length) e.duration += 0.36
@@ -40,6 +68,22 @@ function hazard(c, e, p, kind, delay, r) {
 export function signature(c, e) {
   const id = e.rec.id,
     p = c.hero.pos
+  if (e.rec.rank && !e.string.length && c.world.sight(e.pos, p)) {
+    const style = captains[e.rec.style][3]
+    if (style === 'pull' && !c.inv && !c.protect)
+      c.world.move(p, dir(angle(p, e.pos)).multiplyScalar(Math.max(0, dist(e.pos, p) - 1.6)))
+    if (style === 'thrust')
+      c.world.move(e.pos, dir(angle(e.pos, e.aim)).multiplyScalar(Math.min(4, dist(e.pos, e.aim))))
+    if (['geyser', 'echo', 'slag', 'ring'].includes(style))
+      hazard(
+        c,
+        e,
+        style === 'ring' ? e.pos : e.aim,
+        style,
+        style === 'ring' ? 1.17 : 0.79,
+        style === 'ring' ? 6 : 2.4,
+      )
+  }
   if (e.archer) {
     c.fx.line(e.pos, e.aim, 0xffc570, 0.2)
     return dist(e.aim, p) < 1.6
@@ -85,7 +129,11 @@ export function signature(c, e) {
 }
 export function stepHazards(c, dt) {
   c.hazards = c.hazards.filter((h) => {
-    if (h.e.dead) return false
+    if (h.e.dead || (h.e.rec.rank && !c.live.includes(h.e))) return false
+    if (h.e.rec.rank && !c.world.sight(h.pos, c.hero.pos)) {
+      h.age += dt
+      return h.age < h.delay
+    }
     h.age += dt
     const ratio = h.age / h.delay,
       d = dist(c.hero.pos, h.pos)

@@ -1,3 +1,5 @@
+import { credit } from './writs.js'
+import { patrons } from './depositions.js'
 import { learned, dewCapacity, onFinish, onDefense } from './discipline.js'
 import { school, technique as schoolHit, legacies } from './covenants.js'
 import { offerReed, link, stepLink } from './links.js'
@@ -130,7 +132,7 @@ export class Combat {
     return learned(this, 'relay') ? 3 : 4.5
   }
   get maxGuard() {
-    return 100 + this.j.data.capacity * 10
+    return 100 + this.j.data.capacity * 10 + 2 * Math.floor(patrons(this.j.data, 3) / 4)
   }
   rest() {
     this.guard = this.maxGuard
@@ -160,7 +162,7 @@ export class Combat {
   get weapon() {
     const i = this.j.data.weapon
     const w = stats(i, this.j.data.levels[i])
-    w.break *= 1 + 0.1 * this.j.data.nodes[i]
+    w.break *= 1 + 0.1 * this.j.data.nodes[i] + 0.01 * Math.floor(patrons(this.j.data, 1) / 2)
     if (this.j.data.variants.includes(i)) w.name = legacies[i][0]
     return w
   }
@@ -188,7 +190,8 @@ export class Combat {
   }
   spawn(rec, trial = 0) {
     const archer =
-      rec.archer || (rec.district == null && !rec.story && rec.type === 'swift' && rec.id % 3 === 0)
+      rec.archer ||
+      (rec.caseId == null && rec.district == null && !rec.story && rec.type === 'swift' && rec.id % 3 === 0)
     const t = { ...types[rec.type] },
       factor = [0.76, 1, 1.22][this.j.data.difficulty]
     if (archer) t.range = 13
@@ -221,7 +224,7 @@ export class Combat {
     if (archer) e.rec.name = 'Bell archer'
     e.hp = e.hpMax
     e.guard = e.maxGuard
-    e.equip(rec.district != null ? rec.weapon : t.weapon, rec.story ? 2 : 0)
+    e.equip(rec.district != null || rec.caseId != null ? rec.weapon : t.weapon, rec.story ? 2 : 0)
     if (rec.type === 'beast') e.weapons.forEach((s) => (s.visible = false))
     e.facing = rec.story ? angle(e.pos, this.hero.pos) : Math.PI
     this.live.push(e)
@@ -238,10 +241,11 @@ export class Combat {
       return true
     })
     if (this.game.trial) return
+    if (this.game.run?.active) return this.game.run.streamEnemies()
     for (const list of [this.j.enemies, this.j.wardens])
       for (const rec of list) {
         if (
-          (rec.story && rec.id !== this.j.seal) ||
+          (rec.story && (rec.id !== this.j.seal || this.j.outstanding >= 0)) ||
           this.j.data.kills.includes(rec.id) ||
           dist(rec.pos, p) > 47
         )
@@ -313,6 +317,7 @@ export class Combat {
     this.hero.equip(i, this.j.data.levels[i])
     if (this.switchCd <= 0) {
       this.guard = this.maxGuard
+      this.essence = Math.min(100, this.essence + Math.floor(patrons(this.j.data, 2) / 3))
       this.switchCd = this.refillDuration
     }
     this.j.save()
@@ -652,6 +657,7 @@ export class Combat {
         if (this.game.cfg.assist && this.engaged) this.cycle()
       }
     } else if (!e.guard && e.state !== 'broken') {
+      credit(this.game.run, 'break')
       e.state = 'broken'
       e.timer = 2.85
       e.cue.visible = false
@@ -709,6 +715,7 @@ export class Combat {
       if (finish) {
         if (e !== a.warp) continue
         a.hit.add(e)
+        credit(this.game.run, 'execute')
         this.damage(e, e.hp + 1, 100, w.color, true)
         a.landed = true
         this.guard = this.maxGuard
@@ -728,6 +735,17 @@ export class Combat {
       }
       if (!a.rewarded) {
         a.rewarded = true
+        const run = this.game.run
+        if (run?.active) {
+          if (a.kind === 'switch') {
+            credit(run, 'switch')
+            if (i === 0 && e.bleed > 0) credit(run, 'stitch')
+          }
+          if (a.kind === 'perfect') credit(run, 'perfect')
+          if (e.burn > 0) credit(run, 'burn')
+          if (burst) credit(run, 'burst')
+          if ((this.streak + 1) % 6 === 0) credit(run, 'chain')
+        }
         if (heavy || (a.kind === 'swift' && [1, 2].includes(a.step))) this.glint = 0.22
         if (a.kind === 'perfect') {
           this.essence = Math.min(100, this.essence + 22)
@@ -810,6 +828,7 @@ export class Combat {
     }
     if (dodge) {
       onDefense(this, false)
+      credit(this.game.run, 'step')
       this.ghost(e)
       return
     }
@@ -822,12 +841,16 @@ export class Combat {
       this.parries = this.parryTime > 0 ? this.parries + 1 : 1
       this.parryTime = 1.25
       onDefense(this, true)
+      credit(this.game.run, 'parry')
       this.pulse = 0.18
       this.game.sound.fx('clang', e.pos, this.parries)
       this.fx.burst(p, 0xffd89a, Math.min(45, this.parries * 11), 0.35)
       if (!this.game.trial && this.j.data.passages.sluice === 'ward')
         this.hp = Math.min(this.maxHP, this.hp + 4)
-      if (this.charm(0)) this.hp = Math.min(this.maxHP, this.hp + 6)
+      this.hp = Math.min(
+        this.maxHP,
+        this.hp + (this.charm(0) ? 6 : 0) + Math.floor(patrons(this.j.data, 0) / 6),
+      )
       const riposte = this.j.data.weapon === 3 && this.j.data.levels[3] >= 1
       if (riposte) this.hero.swing('Sword_Dash', 1.6, 0.13)
       this.damage(e, riposte ? 27 : 1, kind === 'b' ? 80 : 53, 0xffd49e)
@@ -889,7 +912,7 @@ export class Combat {
         if (e.dead) return
       }
     }
-    if (e.rec.story && e.hp < e.hpMax * 0.5) e.phase = 1
+    if ((e.rec.story || e.rec.rank) && e.hp < e.hpMax * 0.5) e.phase = 1
     const p = this.hero.pos,
       d = dist(e.pos, p),
       speed = e.slow > 0 ? 0.25 : 1
@@ -929,7 +952,7 @@ export class Combat {
     }
     if (!e.alert) {
       const c = e.rec.pos.clone()
-      if (e.rec.district == null && !e.rec.story && e.rec.side === undefined)
+      if (e.rec.caseId == null && e.rec.district == null && !e.rec.story && e.rec.side === undefined)
         c.z += Math.sin(this.elapsed * 0.76 + e.rec.id) * 4.27
       if (dist(c, e.pos) > 0.46) {
         e.facing = angle(e.pos, c)

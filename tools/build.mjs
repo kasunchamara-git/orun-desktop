@@ -11,6 +11,7 @@ const assets = join(root, 'assets')
 const load = (p) => readFileSync(p, 'utf8')
 const json = (p) => JSON.parse(load(p))
 const checked = new Set()
+const primitives = new Map()
 function verify(file, base = root) {
   if (/^data:/i.test(file)) return
   if (/^https:\/\//.test(file)) {
@@ -55,6 +56,10 @@ function verify(file, base = root) {
         closeSync(fd)
       }
     }
+    primitives.set(
+      p,
+      g.meshes?.flatMap((mesh) => mesh.primitives.map((prim) => g.accessors[prim.attributes.POSITION].count)),
+    )
     for (const entry of [...(g.buffers || []), ...(g.images || [])])
       if (entry.uri) verify(entry.uri, dirname(p))
     if (dirname(p) === join(assets, 'models', 'cast')) {
@@ -117,7 +122,20 @@ for (const file of [
   'notices/three.txt',
 ])
   verify(file, assets)
-for (const item of Object.values(m.props)) if (item.mask) verify(item.mask, assets)
+for (const item of Object.values(m.props)) {
+  if (item.mask) verify(item.mask, assets)
+  if (!item.lod) continue
+  assert(Number.isFinite(item.near) && item.near > 0)
+  const data = readFileSync(verify(item.lod, assets))
+  let offset = 0
+  for (const vertices of primitives.get(verify(item.file, assets))) {
+    const n = data.readUInt16LE(offset)
+    assert(n && n % 3 === 0, item.lod)
+    offset += 2
+    for (let i = 0; i < n; i++, offset += 2) assert(data.readUInt16LE(offset) < vertices, item.lod)
+  }
+  assert.equal(offset, data.length, item.lod)
+}
 for (const item of Object.values(m.surfaces))
   for (const ref of Object.values(item)) if (ref) verify(ref, assets)
 for (const item of Object.values({ ...m.props, ...m.characters, ...m.motions })) verify(item.file, assets)

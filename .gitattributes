@@ -3,6 +3,7 @@
 *.sh text eol=lf
 *.dat binary
 *.glb binary
+*.lod binary
 *.hdr binary
 *.bin binary
 *.ogg binary

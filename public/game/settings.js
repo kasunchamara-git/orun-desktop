@@ -291,7 +291,7 @@ export class Input {
     listener(document, 'pointerlockchange', () => {
       if (document.pointerLockElement) {
         this.captured = true
-        if (g.menu) document.exitPointerLock()
+        if (g.menu) this.release()
       } else if (this.captured) {
         this.captured = false
         if (!g.menu) g.open('Graphics')
@@ -301,6 +301,12 @@ export class Input {
       if (!g.menu) g.open('Graphics')
       this.clear()
     })
+  }
+  release() {
+    // An unlock requested by a panel can arrive after that panel closed.
+    // Only a user-initiated loss of capture should reopen Settings.
+    this.captured = false
+    if (document.pointerLockElement === this.canvas) document.exitPointerLock()
   }
   capture() {
     // Pause/resume and mousedown may share a single user gesture. Do not

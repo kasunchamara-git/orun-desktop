@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core'
 import { serve } from '../tools/serve.mjs'
 import { once } from 'node:events'
+import { testExpedition } from './expedition.mjs'
 import { test } from './play.mjs'
 import assert from 'node:assert/strict'
 const args = [
@@ -154,6 +155,8 @@ try {
     return true
   })
   console.log(hd ? 'Streamed, rendered and released a 112 MiB courtyard' : 'Core paving active')
+  const districts = await testExpedition(p)
+  console.log(districts.length + ' district checks passed')
   assert.deepEqual(errors, [])
   console.log('WebGL2 draw verified. No browser errors or HTTP failures.')
 } finally {

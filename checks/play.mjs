@@ -859,6 +859,7 @@ export async function test(page) {
     j.newGame(1)
     g.resetAt(j.shrines[0])
     const { study, tuition } = await import('./game/discipline.js')
+    assert(!g.menu, 'panel stays closed across a delayed unlock (' + g.menu + ')')
     testKey('Digit6')
     testKey('Digit6', false)
     assert(

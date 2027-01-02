@@ -1,3 +1,4 @@
+import { distanceMesh } from './distance.js'
 import * as T from 'three'
 import { V, add, glow } from './core.js'
 export function surface(rows, cols, point, repeatX = 1, repeatY = 1) {
@@ -209,6 +210,16 @@ export class Batch {
                 ? 77
                 : 104)
         mesh.frustumCulled = false
+        const level = distanceMesh(geo)
+        if (level) {
+          const far = new T.InstancedMesh(level.far, mat, matrices.length)
+          far.receiveShadow = mesh.receiveShadow
+          far.frustumCulled = false
+          far.visible = false
+          mesh.userData.nearSquared = level.near ** 2
+          mesh.distanceBatch = far
+          this.group.add(far)
+        }
         if (geo.userData.range && geo.userData.range <= 35) mesh.castShadow = false
       }
       if (lit) glow(mesh)

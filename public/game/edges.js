@@ -101,6 +101,7 @@ export function edge(c, index) {
           c.j.award([0, 0, 0, 1])
         }
   }
+  if (index === 2 && c.game.run?.active) c.game.run.ignite()
   c.note(gate ? 'Vault unsealed' : edges[index])
 }
 export function utilities(c, id) {
